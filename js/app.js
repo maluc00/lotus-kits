@@ -48,5 +48,12 @@ window.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // 8. Checagem passiva de atualização no Android/Web após 6 segundos
+    setTimeout(() => {
+        if (typeof checkForAppUpdates === 'function') {
+            checkForAppUpdates(false);
+        }
+    }, 6000);
+
     console.log('%c 🌸 Lótus %c Inicializado com sucesso! (Argon Runtime) ', 'background:#ec4899;color:#fff;font-weight:bold;padding:4px 8px;border-radius:4px;', 'color:#ec4899;');
 });

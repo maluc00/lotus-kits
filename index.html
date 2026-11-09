@@ -262,6 +262,26 @@
                         <button type="button" onclick="resetDatabaseToDemo()" class="px-4 py-2.5 rounded-xl border border-rose-500/30 text-rose-500 hover:bg-rose-500/10 text-xs font-bold transition ml-auto">Restaurar Dados Demo</button>
                     </div>
                 </div>
+                <!-- ATUALIZAÇÕES DO SISTEMA (MOBILE & DESKTOP) -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-lotus-soft border flex items-center justify-center text-lotus-accent shrink-0"><i data-lucide="sparkles" class="w-5 h-5"></i></div>
+                            <div>
+                                <h3 class="font-bold text-sm">Atualizações do Sistema Lótus</h3>
+                                <p class="text-xs text-slate-400">Versão instalada: <span class="font-bold text-slate-700 dark:text-slate-200">v1.0.1</span><span id="app-update-status-badge"></span></p>
+                            </div>
+                        </div>
+                        <button type="button" onclick="checkForAppUpdates(true)" id="btn-check-updates" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold flex items-center gap-2 transition self-start sm:self-auto"><i data-lucide="refresh-cw" class="w-4 h-4 text-lotus-accent"></i> Verificar Atualizações</button>
+                    </div>
+                    <div id="app-update-alert-banner" class="hidden p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs space-y-2">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <span id="app-update-banner-title" class="font-bold text-emerald-500">Nova versão disponível!</span>
+                            <a id="app-update-download-btn" href="#" target="_blank" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm transition"><i data-lucide="download" class="w-3.5 h-3.5"></i> Baixar e Instalar APK</a>
+                        </div>
+                        <p id="app-update-banner-notes" class="text-slate-400 text-[11px]"></p>
+                    </div>
+                </div>
             </section>
         </div>
     </main>

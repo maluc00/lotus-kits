@@ -234,3 +234,95 @@ function loadSampleDataPrompt() {
         }
     );
 }
+
+/**
+ * ============================================================================
+ * Verificador In-App de Atualizações (Mobile Android & Web)
+ * Consulta os Releases do GitHub (maluc00/lotus-kits) e oferece download do APK
+ * ============================================================================
+ */
+const LOTUS_CURRENT_VERSION = '1.0.1';
+const GITHUB_RELEASES_API = 'https://api.github.com/repos/maluc00/lotus-kits/releases/latest';
+
+function parseSemVer(v) {
+    if (!v) return [0, 0, 0];
+    const clean = String(v).replace(/^[^0-9]*/, '').trim();
+    return clean.split('.').map(part => parseInt(part, 10) || 0);
+}
+
+function compareSemVer(v1, v2) {
+    const a = parseSemVer(v1);
+    const b = parseSemVer(v2);
+    for (let i = 0; i < 3; i++) {
+        const numA = a[i] || 0;
+        const numB = b[i] || 0;
+        if (numA > numB) return 1;
+        if (numA < numB) return -1;
+    }
+    return 0;
+}
+
+async function checkForAppUpdates(isManual = false) {
+    const btn = document.getElementById('btn-check-updates');
+    const badge = document.getElementById('app-update-status-badge');
+    const banner = document.getElementById('app-update-alert-banner');
+    const bannerTitle = document.getElementById('app-update-banner-title');
+    const bannerNotes = document.getElementById('app-update-banner-notes');
+    const downloadBtn = document.getElementById('app-update-download-btn');
+
+    if (btn && isManual) {
+        btn.disabled = true;
+        btn.innerHTML = `<i data-lucide="loader" class="w-4 h-4 animate-spin text-lotus-accent"></i> Verificando...`;
+    }
+
+    try {
+        const resp = await fetch(GITHUB_RELEASES_API, {
+            headers: { 'Accept': 'application/vnd.github.v3+json' },
+            cache: 'no-store'
+        });
+
+        if (!resp.ok) {
+            if (isManual) showToast('Não foi possível verificar atualizações no momento.', 'error');
+            return;
+        }
+
+        const release = await resp.json();
+        const remoteVersion = release.tag_name || release.name || '';
+        const isNewer = compareSemVer(remoteVersion, LOTUS_CURRENT_VERSION) > 0;
+
+        if (isNewer) {
+            const apkAsset = (release.assets || []).find(a => a.name && a.name.toLowerCase().endsWith('.apk'));
+            const downloadUrl = apkAsset ? apkAsset.browser_download_url : (release.html_url || 'https://github.com/maluc00/lotus-kits/releases/latest');
+
+            if (badge) {
+                badge.className = 'ml-2 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 font-bold text-[11px] border border-emerald-500/30';
+                badge.textContent = `${remoteVersion} disponível!`;
+            }
+
+            if (banner && downloadBtn) {
+                banner.classList.remove('hidden');
+                if (bannerTitle) bannerTitle.textContent = `🌸 Nova versão do Lótus disponível: ${remoteVersion}`;
+                if (bannerNotes) bannerNotes.textContent = release.body ? release.body.slice(0, 160) : 'Toque abaixo para baixar e atualizar seu aplicativo com facilidade.';
+                downloadBtn.href = downloadUrl;
+            }
+
+            showToast(`Nova versão Lótus (${remoteVersion}) disponível! Acesse Ajustes para baixar o APK.`, 'info');
+        } else {
+            if (badge) {
+                badge.className = 'ml-2 px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-500 text-[11px]';
+                badge.textContent = 'Versão mais recente';
+            }
+            if (isManual) {
+                showToast(`Você já está usando a versão mais recente do Lótus (v${LOTUS_CURRENT_VERSION}).`);
+            }
+        }
+    } catch (err) {
+        if (isManual) showToast('Sem conexão com a internet para checar atualizações.', 'error');
+    } finally {
+        if (btn && isManual) {
+            btn.disabled = false;
+            btn.innerHTML = `<i data-lucide="refresh-cw" class="w-4 h-4 text-lotus-accent"></i> Verificar Atualizações`;
+            if (window.lucide) window.lucide.createIcons();
+        }
+    }
+}
