@@ -84,11 +84,11 @@ O sistema de aparência do **Lótus** é persistido no `localStorage` sob a chav
 
 ```text
 /
-├── index.html                  # [meta: ~390 linhas] Shell estrutural Lótus, Calculadora, Catálogo, Kits, Lotes, Histórico e Config
+├── index.html                  # [meta: ~320 linhas] Shell estrutural Lótus, Calculadora, Catálogo, Kits, Lotes, Histórico e Config
 ├── css/
 │   └── styles.css              # [meta: ~170 linhas] Tokens CSS (--lotus-*), animações, modais e @media print A4
 ├── js/
-│   ├── state.js                # [meta: ~280 linhas] Estado global (itens, kits com saldo pronto, lotes, histórico de compras e baixas)
+│   ├── state.js                # [meta: ~300 linhas] Estado global (itens, kits com saldo pronto, lotes, histórico de compras e baixas)
 │   ├── ui-theme.js             # [meta: ~150 linhas] Motor de Temas (Escuro/Claro), 5 acentos (#f472b6 padrão) e picker
 │   ├── ui.js                   # [meta: ~180 linhas] Navegação de abas (incluindo Histórico), badges e Toasts
 │   ├── modals.js               # [meta: ~200 linhas] Modais assíncronos baseados em Promise
@@ -96,16 +96,35 @@ O sistema de aparência do **Lótus** é persistido no `localStorage` sob a chav
 │   ├── sensitivity.js          # [meta: ~250 linhas] Grafo de dependências e motor do Raio-X de Sensibilidade
 │   ├── catalog-state.js        # [meta: ~200 linhas] CRUD de Insumos, busca inteligente NFD, paginação e ordenação
 │   ├── catalog-ui.js           # [meta: ~300 linhas] Tabela 100% largura, ações rápidas de estoque (+/-), baixa avulsa e modal
-│   ├── kits-core.js            # [meta: ~240 linhas] Snapshot BOM, capacidade produtiva, saldo físico e defasagem
+│   ├── kits-core.js            # [meta: ~230 linhas] Snapshot BOM, capacidade produtiva, saldo físico e defasagem
 │   ├── kits-builder.js         # [meta: ~360 linhas] Construtor de Fichas Técnicas (BOM) e precificação widescreen
-│   ├── kits-ui.js              # [meta: ~180 linhas] Galeria de cards widescreen com duplo estoque (prontos vs montáveis) e montagem/baixa
-│   ├── batch-core.js           # [meta: ~280 linhas] Motor MRP de bancada: Kits + Insumos avulsos, saldo de reposição e romaneio
-│   ├── batch-ui.js             # [meta: ~360 linhas] Layout vertical top-down: Seletor 100%, Romaneio 100%, Despacho WhatsApp e Ações
-│   ├── history-state.js        # [meta: ~230 linhas] Lógica de compras (entradas), baixas de insumos/kits e estorno seguro
-│   ├── history-ui.js           # [meta: ~340 linhas] Interface de Histórico (Entradas vs Saídas) e modais de movimentação
-│   ├── config.js               # [meta: ~220 linhas] Parâmetros fiscais, régua semafórica, diagnóstico e Backup seguro (substituir vs mesclar)
+│   ├── kits-ui.js              # [meta: ~160 linhas] Galeria de cards widescreen com duplo estoque (prontos vs montáveis) e montagem/baixa
+│   ├── batch-core.js           # [meta: ~360 linhas] Motor MRP de bancada: Kits + Insumos avulsos, saldo de reposição e romaneio
+│   ├── batch-ui.js             # [meta: ~380 linhas] Layout vertical top-down: Seletor 100%, Romaneio 100%, Despacho WhatsApp e Ações
+│   ├── history-state.js        # [meta: ~280 linhas] Lógica de compras (entradas), baixas de insumos/kits e estorno seguro
+│   ├── history-ui.js           # [meta: ~400 linhas] Interface de Histórico (Entradas vs Saídas) e modais de movimentação
+│   ├── config.js               # [meta: ~240 linhas] Parâmetros fiscais, régua semafórica, diagnóstico e Backup seguro (substituir vs mesclar)
 │   └── app.js                  # [meta: ~60 linhas]  Bootstrap Lótus, atalhos de teclado e listeners globais
 └── electron/
     ├── main.js                 # [meta: ~95 linhas]  Processo principal Desktop Windows e janela nativa Lótus
     └── updater.js              # [meta: ~80 linhas]  Auto-Update silencioso via Velopack (GitHub Releases)
 ```
+
+---
+
+## 6. Governança de Ciclo Git, Versionamento Semântico & Releases
+
+1. **Gate Humano Obrigatório:**
+   - Ao concluir um ciclo ou conjunto de interações de código (ex: correção de bugs, nova tela ou refatoração), o agente **nunca deve fazer push de forma silenciosa ou automática sem autorização**.
+   - O agente deve apresentar um resumo claro das mudanças implementadas, propor a próxima versão SemVer (ex: `1.0.1` ou `1.1.0`) e **perguntar explicitamente ao usuário** se deseja versionar e publicar as alterações no GitHub.
+
+2. **Convenção Semântica de Versão (SemVer):**
+   - **PATCH (`1.0.0` $\rightarrow$ `1.0.1`):** Correções de bugs, pequenas melhorias de interface, ajustes cosméticos ou defensivos de CSS/JS.
+   - **MINOR (`1.0.1` $\rightarrow$ `1.1.0`):** Novas funcionalidades completas, novas abas, novos relatórios ou expansões do fluxo sem quebrar compatibilidade de dados.
+   - **MAJOR (`1.1.0` $\rightarrow$ `2.0.0`):** Reformulações estruturais profundas de arquitetura ou quebra intencional de esquemas de dados.
+
+3. **Checklist Pré-Commit:**
+   - Rodar o validador de teto modular: `node build.js`.
+   - Atualizar a chave `"version"` no `package.json`.
+   - Formatar a mensagem de commit seguindo o padrão convencional: `feat: ... (vX.Y.Z)` ou `fix: ... (vX.Y.Z)`.
+   - Gerar a tag correspondente (`git tag -a vX.Y.Z -m "Release vX.Y.Z"`) ao enviar para o GitHub, alimentando a esteira de Releases do Velopack para atualizações automáticas dos clientes.

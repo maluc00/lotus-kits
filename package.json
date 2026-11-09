@@ -1,12 +1,12 @@
 {
   "name": "gerenciador-de-margem",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Sistema web avançado e completo para precificação profissional, formação de preços de venda, controle de custos em kits com ficha técnica congelada (snapshot BOM), controle de estoque de insumos e planejamento de lotes comerciais com lista de separação e compras (MRP).",
   "main": "electron/main.js",
   "scripts": {
     "start": "electron .",
     "build": "node build.js",
-    "build:exe": "electron-builder --win portable nsis && powershell -Command \"if (Test-Path dist/electron/Lotus_Portable.exe) { Copy-Item dist/electron/Lotus_Portable.exe dist/Lotus_Portable.exe -Force }; if (Test-Path 'dist/electron/Lótus Setup 1.0.0.exe') { Copy-Item 'dist/electron/Lótus Setup 1.0.0.exe' dist/Lotus_Setup.exe -Force }; Write-Host 'Executáveis Windows gerados em dist/Lotus_Portable.exe e dist/Lotus_Setup.exe'\"",
+    "build:exe": "electron-builder --win portable nsis && powershell -Command \"if (Test-Path dist/electron/Lotus_Portable.exe) { Copy-Item dist/electron/Lotus_Portable.exe dist/Lotus_Portable.exe -Force }; $setup = Get-ChildItem 'dist/electron/*Setup*.exe' | Select-Object -First 1; if ($setup) { Copy-Item $setup.FullName dist/Lotus_Setup.exe -Force }; Write-Host 'Executáveis Windows gerados em dist/Lotus_Portable.exe e dist/Lotus_Setup.exe'\"",
     "build:exe:portable": "electron-builder --win portable && powershell -Command \"if (Test-Path dist/electron/Lotus_Portable.exe) { Copy-Item dist/electron/Lotus_Portable.exe dist/Lotus_Portable.exe -Force; Write-Host 'EXE portátil copiado para dist/Lotus_Portable.exe' }\"",
     "build:all": "npm run build && npm run build:apk && npm run build:exe",
     "sync:android": "node build.js && npx cap sync android",
