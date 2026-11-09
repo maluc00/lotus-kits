@@ -1,0 +1,164 @@
+/* ==========================================================================
+   Sistema Lótus — Tokens Semânticos (--lotus-*), Modos Escuro/Claro & Folha A4
+   ========================================================================== */
+
+:root {
+    --lotus-accent: #f472b6;
+    --lotus-accent-hover: #ec4899;
+    --lotus-accent-soft: rgba(244, 114, 182, 0.16);
+    --lotus-accent-border: rgba(244, 114, 182, 0.38);
+    --lotus-accent-contrast: #ffffff;
+
+    --lotus-bg-app: #f8fafc;
+    --lotus-bg-surface: #ffffff;
+    --lotus-bg-muted: #f1f5f9;
+    --lotus-text-primary: #0f172a;
+    --lotus-text-secondary: #475569;
+    --lotus-border-color: #e2e8f0;
+    --lotus-border-width: 1px;
+}
+
+html.dark[data-lotus-mode="dark"] {
+    --lotus-bg-app: #090d16;
+    --lotus-bg-surface: #111827;
+    --lotus-bg-muted: #1e293b;
+    --lotus-text-primary: #f8fafc;
+    --lotus-text-secondary: #94a3b8;
+    --lotus-border-color: #1f2937;
+    --lotus-border-width: 1px;
+}
+
+
+/* Base & Tipografia */
+body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: var(--lotus-bg-app);
+    color: var(--lotus-text-primary);
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* Classes Utilitárias de Acento Dinâmico Lótus */
+.bg-lotus-accent {
+    background-color: var(--lotus-accent) !important;
+    color: var(--lotus-accent-contrast) !important;
+}
+.bg-lotus-accent:hover {
+    background-color: var(--lotus-accent-hover) !important;
+}
+.text-lotus-accent {
+    color: var(--lotus-accent) !important;
+}
+.border-lotus-accent {
+    border-color: var(--lotus-accent) !important;
+}
+.bg-lotus-soft {
+    background-color: var(--lotus-accent-soft) !important;
+    color: var(--lotus-accent) !important;
+    border-color: var(--lotus-accent-border) !important;
+}
+.focus-lotus:focus {
+    border-color: var(--lotus-accent) !important;
+    box-shadow: 0 0 0 2px var(--lotus-accent-soft) !important;
+}
+
+/* Scrollbar elegante */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+::-webkit-scrollbar-thumb {
+    background: rgba(156, 163, 175, 0.35);
+    border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: var(--lotus-accent);
+}
+
+/* Ocultar setas nativas de inputs number */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+input[type="number"] {
+    -moz-appearance: textfield;
+}
+
+/* Estado marcado na lista de separação (Picking) */
+.picking-item.checked {
+    opacity: 0.55;
+    background-color: rgba(16, 185, 129, 0.06);
+}
+.picking-item.checked .picking-name {
+    text-decoration: line-through;
+}
+
+/* Animações Nativas (Substitui plugins ausentes do Tailwind) */
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+@keyframes modalPop {
+    from { opacity: 0; transform: scale(0.96) translateY(6px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.animate-fade-in {
+    animation: fadeIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.animate-modal-in {
+    animation: modalPop 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Safe area mobile */
+@supports (padding-bottom: env(safe-area-inset-bottom)) {
+    .mobile-bottom-nav {
+        padding-bottom: calc(0.375rem + env(safe-area-inset-bottom));
+    }
+}
+
+/* ==========================================================================
+   FOLHA DE IMPRESSÃO A4 (Ordem de Produção & Separação de Lote)
+   ========================================================================== */
+@media print {
+    aside, header, nav, #toast-container, #custom-modal-backdrop, #prompt-modal-backdrop, .no-print, button:not(.allow-print) {
+        display: none !important;
+    }
+    body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        font-size: 10.5pt !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+    main {
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: 100% !important;
+    }
+    .tab-section {
+        display: none !important;
+    }
+    #tab-lotes {
+        display: block !important;
+    }
+    .print-header, .print-footer {
+        display: block !important;
+    }
+    .batch-zero-qty {
+        display: none !important;
+    }
+    table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+    }
+    th, td {
+        border-bottom: 1px solid #cbd5e1 !important;
+        padding: 6px 8px !important;
+        color: #000000 !important;
+    }
+}

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+    <rect width="512" height="512" rx="128" fill="#ec4899"/>
+    <!-- Pétalas Laterais Externas -->
+    <path d="M256 368C164 368 88 308 72 224C128 220 184 252 216 308" stroke="white" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" fill="rgba(255,255,255,0.12)"/>
+    <path d="M256 368C348 368 424 308 440 224C384 220 328 252 296 308" stroke="white" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" fill="rgba(255,255,255,0.12)"/>
+    <!-- Pétalas Intermediárias -->
+    <path d="M256 364C188 340 136 264 148 168C196 184 232 232 256 296" stroke="white" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" fill="rgba(255,255,255,0.18)"/>
+    <path d="M256 364C324 340 376 264 364 168C316 184 280 232 256 296" stroke="white" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" fill="rgba(255,255,255,0.18)"/>
+    <!-- Pétala Central da Flor de Lótus -->
+    <path d="M256 368C208 308 204 200 256 112C308 200 304 308 256 368Z" stroke="white" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" fill="rgba(255,255,255,0.28)"/>
+    <!-- Base Serene -->
+    <path d="M144 404C184 388 328 388 368 404" stroke="white" stroke-width="24" stroke-linecap="round"/>
+</svg>

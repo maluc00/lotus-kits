@@ -1,0 +1,195 @@
+/**
+ * ============================================================================
+ * Sistema Lótus - Modais Assíncronos Baseados em Promise
+ * Substitui integralmente window.prompt, window.confirm e window.alert
+ * ============================================================================
+ */
+
+var currentModalCallback = null;
+var activePromptResolve = null;
+var activeSensitivityResolve = null;
+
+/**
+ * Modal de Confirmação Padrão (Compatível com callback e Promise)
+ */
+function openCustomModal(title, message, onConfirm, requireDoubleConfirm = false) {
+    return new Promise((resolve) => {
+        const modalTitle = document.getElementById('modal-title');
+        const modalMsg = document.getElementById('modal-message');
+        const doubleWrapper = document.getElementById('modal-double-confirm-wrapper');
+        const confirmInput = document.getElementById('modal-confirm-input');
+        const backdrop = document.getElementById('custom-modal-backdrop');
+
+        if (modalTitle) modalTitle.textContent = title;
+        if (modalMsg) modalMsg.textContent = message;
+
+        if (requireDoubleConfirm && doubleWrapper) {
+            doubleWrapper.classList.remove('hidden');
+            if (confirmInput) confirmInput.value = '';
+        } else if (doubleWrapper) {
+            doubleWrapper.classList.add('hidden');
+        }
+
+        currentModalCallback = () => {
+            if (typeof onConfirm === 'function') {
+                const res = onConfirm();
+                if (res === false) return false;
+            }
+            resolve(true);
+            return true;
+        };
+
+        if (backdrop) {
+            backdrop.classList.remove('hidden');
+            backdrop.classList.add('flex');
+        }
+        if (window.lucide) window.lucide.createIcons();
+    });
+}
+
+function closeCustomModal() {
+    const backdrop = document.getElementById('custom-modal-backdrop');
+    if (backdrop) {
+        backdrop.classList.add('hidden');
+        backdrop.classList.remove('flex');
+    }
+    currentModalCallback = null;
+}
+
+/**
+ * Modal Assíncrono de Formulário / Input (Substitui window.prompt no Windows .exe e Mobile)
+ * @param {Object} config - { title, subtitle, icon, confirmText, cancelText, fields }
+ * @returns {Promise<Object|null>}
+ */
+function openPromptModal(config) {
+    return new Promise((resolve) => {
+        activePromptResolve = resolve;
+        const backdrop = document.getElementById('prompt-modal-backdrop');
+        const container = document.getElementById('prompt-modal-content');
+        if (!backdrop || !container) {
+            resolve(null);
+            return;
+        }
+
+        const fieldsHtml = (config.fields || []).map((f, idx) => {
+            const inputId = `lotus-prompt-field-${f.name}`;
+            if (f.type === 'select') {
+                const opts = (f.options || []).map(o =>
+                    `<option value="${escapeHtml(o.value)}" ${o.value === f.defaultValue ? 'selected' : ''}>${escapeHtml(o.label)}</option>`
+                ).join('');
+                return `
+                    <div>
+                        <label for="${inputId}" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">${escapeHtml(f.label)}</label>
+                        <select id="${inputId}" name="${escapeHtml(f.name)}" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium outline-none focus-lotus">
+                            ${opts}
+                        </select>
+                    </div>
+                `;
+            }
+            return `
+                <div>
+                    <label for="${inputId}" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">${escapeHtml(f.label)}</label>
+                    <input type="${f.type || 'text'}" id="${inputId}" name="${escapeHtml(f.name)}"
+                        value="${escapeHtml(f.defaultValue ?? '')}"
+                        placeholder="${escapeHtml(f.placeholder || '')}"
+                        ${f.required ? 'required' : ''}
+                        ${f.min !== undefined ? `min="${f.min}"` : ''}
+                        ${f.step !== undefined ? `step="${f.step}"` : ''}
+                        ${idx === 0 ? 'autofocus' : ''}
+                        onfocus="this.select()"
+                        class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold outline-none focus-lotus">
+                </div>
+            `;
+        }).join('');
+
+        container.innerHTML = `
+            <form id="lotus-prompt-form" class="space-y-4">
+                <div class="flex items-start gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-lotus-soft border flex items-center justify-center shrink-0">
+                        <i data-lucide="${config.icon || 'sparkles'}" class="w-5 h-5"></i>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <h4 class="font-bold text-base leading-snug">${escapeHtml(config.title || 'Entrada de Dados')}</h4>
+                        ${config.subtitle ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(config.subtitle)}</p>` : ''}
+                    </div>
+                </div>
+                <div class="space-y-3 pt-1">
+                    ${fieldsHtml}
+                </div>
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <button type="button" onclick="closePromptModal(null)" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+                        ${escapeHtml(config.cancelText || 'Cancelar')}
+                    </button>
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-lotus-accent text-xs font-bold shadow-sm transition">
+                        ${escapeHtml(config.confirmText || 'Confirmar')}
+                    </button>
+                </div>
+            </form>
+        `;
+
+        backdrop.classList.remove('hidden');
+        backdrop.classList.add('flex');
+        if (window.lucide) window.lucide.createIcons();
+
+        const formEl = document.getElementById('lotus-prompt-form');
+        if (formEl) {
+            formEl.addEventListener('submit', (ev) => {
+                ev.preventDefault();
+                const result = {};
+                (config.fields || []).forEach(f => {
+                    const el = document.getElementById(`lotus-prompt-field-${f.name}`);
+                    if (el) {
+                        result[f.name] = f.type === 'number' ? Number(el.value) : el.value.trim();
+                    }
+                });
+                closePromptModal(result);
+            });
+        }
+
+        const firstInput = container.querySelector('input, select');
+        if (firstInput) setTimeout(() => firstInput.focus(), 40);
+    });
+}
+
+function closePromptModal(result = null) {
+    const backdrop = document.getElementById('prompt-modal-backdrop');
+    if (backdrop) {
+        backdrop.classList.add('hidden');
+        backdrop.classList.remove('flex');
+    }
+    if (typeof activePromptResolve === 'function') {
+        const resFn = activePromptResolve;
+        activePromptResolve = null;
+        resFn(result);
+    }
+}
+
+/**
+ * Fecha qualquer modal aberto ao pressionar Escape ou botão Voltar
+ */
+function closeAnyOpenModal() {
+    const promptBd = document.getElementById('prompt-modal-backdrop');
+    if (promptBd && !promptBd.classList.contains('hidden')) {
+        closePromptModal(null);
+        return true;
+    }
+    const customBd = document.getElementById('custom-modal-backdrop');
+    if (customBd && !customBd.classList.contains('hidden')) {
+        closeCustomModal();
+        return true;
+    }
+    return false;
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const confirmBtn = document.getElementById('modal-confirm-btn');
+    if (confirmBtn) {
+        confirmBtn.addEventListener('click', () => {
+            if (typeof currentModalCallback === 'function') {
+                const res = currentModalCallback();
+                if (res !== false) closeCustomModal();
+            }
+        });
+    }
+});
+

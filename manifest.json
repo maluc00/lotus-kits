@@ -1,0 +1,16 @@
+{
+  "name": "Lótus | Precificação, Ficha Técnica & Lotes",
+  "short_name": "Lótus",
+  "description": "Sistema de bancada para precificação, ficha técnica congelada (BOM Snapshot) e planejamento de lotes comerciais.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#f472b6",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml"
+    }
+  ]
+}

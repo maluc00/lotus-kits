@@ -1,0 +1,356 @@
+/**
+ * ============================================================================
+ * Sistema Lótus - Construtor de Fichas Técnicas & Precificação Widescreen
+ * Arquivo: js/kits-builder.js (< 450 linhas)
+ * ============================================================================
+ */
+
+var editingKitId = null;
+
+function openKitBuilderModal(kitId = null) {
+    editingKitId = kitId;
+    const backdrop = document.getElementById('kit-builder-modal-backdrop');
+    const modalTitle = document.getElementById('kit-builder-modal-title');
+    const clearBtn = document.getElementById('btn-clear-draft-kit');
+
+    if (kitId) {
+        const kit = appState.kits.find(k => k.id === kitId);
+        if (!kit) return;
+        if (modalTitle) modalTitle.textContent = `Editar Kit: ${kit.nome}`;
+        if (clearBtn) clearBtn.classList.add('hidden');
+
+        draftKitItems = (kit.itens_snapshot || []).map(snap => ({ ...snap }));
+        kitComissaoType = kit.tipo_comissao || 'percentual';
+
+        const elNome = document.getElementById('kit-nome');
+        const elPreco = document.getElementById('kit-preco');
+        const elCom = document.getElementById('kit-comissao');
+        const elExtra = document.getElementById('kit-custo-extra');
+
+        if (elNome) elNome.value = kit.nome || '';
+        if (elPreco) elPreco.value = Number(kit.preco_venda || 0).toFixed(2);
+        if (elCom) elCom.value = Number(kit.valor_comissao || 0);
+        if (elExtra) elExtra.value = Number(kit.custo_extra || 0).toFixed(2);
+    } else {
+        if (modalTitle) modalTitle.textContent = 'Montar Novo Kit Comercial';
+        if (clearBtn) clearBtn.classList.remove('hidden');
+        resetKitDraft();
+    }
+
+    setKitComissaoType(kitComissaoType);
+    populateKitInsumosSelect();
+    renderDraftKitTable();
+    renderKitTargetMarginButtons();
+    updateKitPreview();
+
+    if (backdrop) {
+        backdrop.classList.remove('hidden');
+        backdrop.classList.add('flex');
+    }
+    if (window.lucide) window.lucide.createIcons();
+}
+
+function closeKitBuilderModal() {
+    const backdrop = document.getElementById('kit-builder-modal-backdrop');
+    if (backdrop) {
+        backdrop.classList.add('hidden');
+        backdrop.classList.remove('flex');
+    }
+    editingKitId = null;
+}
+
+function resetKitDraft() {
+    draftKitItems = [];
+    const elNome = document.getElementById('kit-nome');
+    const elPreco = document.getElementById('kit-preco');
+    const elCom = document.getElementById('kit-comissao');
+    const elExtra = document.getElementById('kit-custo-extra');
+
+    if (elNome) elNome.value = '';
+    if (elPreco) elPreco.value = '0.00';
+    if (elCom) elCom.value = '0.0';
+    if (elExtra) elExtra.value = '0.00';
+
+    renderDraftKitTable();
+    updateKitPreview();
+}
+
+function populateKitInsumosSelect() {
+    const select = document.getElementById('kit-select-insumo');
+    if (!select) return;
+
+    if (appState.itens.length === 0) {
+        select.innerHTML = `<option value="">Nenhum insumo disponível. Cadastre na Aba Insumos...</option>`;
+        return;
+    }
+
+    const groups = {};
+    appState.itens.forEach(item => {
+        const cat = item.categoria || 'Outro';
+        if (!groups[cat]) groups[cat] = [];
+        groups[cat].push(item);
+    });
+
+    const groupsHtml = Object.keys(groups).sort().map(cat => {
+        const options = groups[cat].sort((a, b) => a.nome.localeCompare(b.nome)).map(item =>
+            `<option value="${item.id}">${escapeHtml(item.nome)} — ${formatCurrency(item.custo)}/${item.unidade || 'un'} (Est: ${formatQty(item.estoque_atual, item.unidade)})</option>`
+        ).join('');
+        return `<optgroup label="${escapeHtml(cat)}">${options}</optgroup>`;
+    }).join('');
+
+    select.innerHTML = `<option value="">Selecione um insumo do catálogo...</option>` + groupsHtml;
+}
+
+function renderKitTargetMarginButtons() {
+    const container = document.getElementById('kit-target-margin-btns');
+    if (!container) return;
+    const f = appState.config.faixas_margem;
+    const midIdeal = Number(((f.atencao + f.ideal) / 2).toFixed(1));
+
+    container.innerHTML = `
+        <button type="button" onclick="suggestPriceForKit(${f.atencao})" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-lotus-accent text-xs font-semibold transition">Mín. Ideal (${f.atencao}%)</button>
+        <button type="button" onclick="suggestPriceForKit(${midIdeal})" class="px-2.5 py-1 rounded-lg bg-lotus-soft border text-xs font-bold transition">Meta (${midIdeal}%)</button>
+        <button type="button" onclick="suggestPriceForKit(${f.ideal})" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-lotus-accent text-xs font-semibold transition">Excelente (${f.ideal}%)</button>
+        <button type="button" onclick="roundKitSalePrice(0.90)" class="px-2.5 py-1 rounded-lg bg-slate-200/70 dark:bg-slate-800 hover:opacity-85 text-[11px] font-semibold transition ml-auto" title="Arredondar para final ,90">Arredondar ,90</button>
+    `;
+}
+
+function stepBuilderQty(delta) {
+    const input = document.getElementById('kit-insumo-qty');
+    if (!input) return;
+    const current = Number(input.value) || 1;
+    input.value = Math.max(0.1, Number((current + delta).toFixed(2)));
+}
+
+function addInsumoToDraftKit() {
+    const select = document.getElementById('kit-select-insumo');
+    const itemId = select ? select.value : '';
+    const qtyInput = document.getElementById('kit-insumo-qty');
+    const quantidade = Math.max(0.01, Number(qtyInput ? qtyInput.value : 1) || 1);
+
+    if (!itemId) {
+        showToast('Selecione um insumo do catálogo para incluir no kit.', 'error');
+        return;
+    }
+
+    const catalogItem = appState.itens.find(i => i.id === itemId);
+    if (!catalogItem) return;
+
+    const existingIdx = draftKitItems.findIndex(d => d.item_id === itemId);
+    if (existingIdx > -1) {
+        draftKitItems[existingIdx].quantidade = Number((draftKitItems[existingIdx].quantidade + quantidade).toFixed(2));
+        draftKitItems[existingIdx].nome_snapshot = catalogItem.nome;
+        draftKitItems[existingIdx].custo_unitario_snapshot = Number(catalogItem.custo);
+        draftKitItems[existingIdx].unidade = catalogItem.unidade || 'un';
+    } else {
+        draftKitItems.push({
+            item_id: catalogItem.id,
+            nome_snapshot: catalogItem.nome,
+            custo_unitario_snapshot: Number(catalogItem.custo),
+            quantidade: quantidade,
+            unidade: catalogItem.unidade || 'un'
+        });
+    }
+
+    if (qtyInput) qtyInput.value = '1';
+    if (select) select.value = '';
+
+    renderDraftKitTable();
+    updateKitPreview();
+}
+
+function changeDraftItemQty(index, delta) {
+    if (!draftKitItems[index]) return;
+    const nextQty = Number((draftKitItems[index].quantidade + delta).toFixed(2));
+    if (nextQty <= 0) draftKitItems.splice(index, 1);
+    else draftKitItems[index].quantidade = nextQty;
+    renderDraftKitTable();
+    updateKitPreview();
+}
+
+function removeDraftItem(index) {
+    draftKitItems.splice(index, 1);
+    renderDraftKitTable();
+    updateKitPreview();
+}
+
+function renderDraftKitTable() {
+    const container = document.getElementById('kit-draft-table-container');
+    const counterEl = document.getElementById('kit-draft-items-count');
+    if (!container) return;
+
+    const totalUnits = draftKitItems.reduce((acc, i) => acc + i.quantidade, 0);
+    if (counterEl) counterEl.textContent = `${formatQty(totalUnits)} un (${draftKitItems.length} tipo${draftKitItems.length !== 1 ? 's' : ''})`;
+
+    if (draftKitItems.length === 0) {
+        container.innerHTML = `<div class="p-6 text-center text-xs text-slate-400"><i data-lucide="layers" class="w-8 h-8 mx-auto mb-2 opacity-40"></i>Nenhum insumo incluído neste kit ainda. Selecione acima e clique em <strong>+ Incluir</strong>.</div>`;
+        if (window.lucide) window.lucide.createIcons();
+        return;
+    }
+
+    container.innerHTML = `
+        <div class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+            ${draftKitItems.map((item, idx) => {
+                const subtotal = item.custo_unitario_snapshot * item.quantidade;
+                return `
+                    <div class="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 text-xs">
+                        <div class="min-w-0 flex-1 pr-2">
+                            <span class="font-semibold block truncate">${escapeHtml(item.nome_snapshot)}</span>
+                            <span class="text-[11px] text-slate-400">${formatCurrency(item.custo_unitario_snapshot)} / ${item.unidade || 'un'}</span>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <div class="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+                                <button type="button" onclick="changeDraftItemQty(${idx}, -1)" class="w-6 h-6 rounded-l-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 font-bold">-</button>
+                                <span class="px-2 font-bold">${formatQty(item.quantidade, item.unidade)}</span>
+                                <button type="button" onclick="changeDraftItemQty(${idx}, 1)" class="w-6 h-6 rounded-r-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 font-bold">+</button>
+                            </div>
+                            <span class="w-16 text-right font-bold text-slate-700 dark:text-slate-200">${formatCurrency(subtotal)}</span>
+                            <button type="button" onclick="removeDraftItem(${idx})" class="p-1 text-slate-400 hover:text-rose-500 transition"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                        </div>
+                    </div>
+                `;
+            }).join('')}
+        </div>
+    `;
+    if (window.lucide) window.lucide.createIcons();
+}
+
+function updateKitPreview() {
+    const rawCMV = computeKitItemsCMV(draftKitItems);
+    const custoExtra = Math.max(0, Number(document.getElementById('kit-custo-extra')?.value) || 0);
+    const precoVenda = Math.max(0, Number(document.getElementById('kit-preco')?.value) || 0);
+    const comissaoVal = Math.max(0, Number(document.getElementById('kit-comissao')?.value) || 0);
+
+    const m = calculateKitMetrics({
+        precoVenda,
+        cmvInsumos: rawCMV,
+        custoExtra,
+        tipoComissao: kitComissaoType,
+        valorComissao: comissaoVal
+    });
+
+    const elCmv = document.getElementById('kit-prev-cmv');
+    const elImp = document.getElementById('kit-prev-imposto');
+    const elCom = document.getElementById('kit-prev-comissao');
+    const elLucro = document.getElementById('kit-prev-lucro');
+    const elMargem = document.getElementById('kit-prev-margem');
+    const elBadge = document.getElementById('kit-prev-semaphore-badge');
+
+    if (elCmv) elCmv.textContent = formatCurrency(m.cmv);
+    if (elImp) elImp.textContent = `- ${formatCurrency(m.impostoReais)}`;
+    if (elCom) elCom.textContent = `- ${formatCurrency(m.comissaoReais)}`;
+    if (elLucro) {
+        elLucro.textContent = formatCurrency(m.lucro);
+        elLucro.className = `text-lg font-bold ${m.lucro >= 0 ? 'text-emerald-500' : 'text-rose-500'}`;
+    }
+    if (elMargem) elMargem.textContent = formatPercent(m.margem);
+    if (elBadge) elBadge.innerHTML = getSemaphoreBadgeHTML(m.margem);
+}
+
+function suggestPriceForKit(targetMarginPct) {
+    const rawCMV = computeKitItemsCMV(draftKitItems);
+    const custoExtra = Math.max(0, Number(document.getElementById('kit-custo-extra')?.value) || 0);
+    const cmvTotal = rawCMV + custoExtra;
+    const comissaoVal = Math.max(0, Number(document.getElementById('kit-comissao')?.value) || 0);
+
+    const sug = suggestPriceByTargetMargin({
+        cmvTotal,
+        targetMarginPct,
+        tipoComissao: kitComissaoType,
+        valorComissao: comissaoVal
+    });
+
+    if (!sug.feasible) {
+        showToast('Margem inviável com os impostos e comissões atuais.', 'error');
+        return;
+    }
+
+    const precoInput = document.getElementById('kit-preco');
+    if (precoInput) precoInput.value = sug.precoSugerido.toFixed(2);
+    updateKitPreview();
+}
+
+function roundKitSalePrice(ending) {
+    const input = document.getElementById('kit-preco');
+    const val = Number(input?.value) || 0;
+    if (val <= 0) return;
+    const baseInt = Math.floor(val);
+    let rounded = baseInt + ending;
+    if (rounded < val) rounded += 1;
+    input.value = rounded.toFixed(2);
+    updateKitPreview();
+    showToast(`Preço arredondado para ${formatCurrency(rounded)}!`, 'info');
+}
+
+function setKitComissaoType(type) {
+    kitComissaoType = type;
+    const pctBtn = document.getElementById('btn-kit-com-pct');
+    const fixBtn = document.getElementById('btn-kit-com-fix');
+    const suffix = document.getElementById('kit-comissao-suffix');
+
+    if (type === 'percentual') {
+        if (pctBtn) pctBtn.className = 'px-2 py-0.5 rounded-md bg-lotus-accent text-white font-medium shadow-sm';
+        if (fixBtn) fixBtn.className = 'px-2 py-0.5 rounded-md text-slate-500 dark:text-slate-400 font-medium';
+        if (suffix) suffix.textContent = '%';
+    } else {
+        if (fixBtn) fixBtn.className = 'px-2 py-0.5 rounded-md bg-lotus-accent text-white font-medium shadow-sm';
+        if (pctBtn) pctBtn.className = 'px-2 py-0.5 rounded-md text-slate-500 dark:text-slate-400 font-medium';
+        if (suffix) suffix.textContent = 'R$';
+    }
+    updateKitPreview();
+}
+
+function saveKit() {
+    const nome = document.getElementById('kit-nome')?.value.trim();
+    const preco = Math.max(0, Number(document.getElementById('kit-preco')?.value) || 0);
+    const comissao = Math.max(0, Number(document.getElementById('kit-comissao')?.value) || 0);
+    const custoExtra = Math.max(0, Number(document.getElementById('kit-custo-extra')?.value) || 0);
+
+    if (!nome) {
+        showToast('Informe o nome comercial do kit.', 'error');
+        return;
+    }
+    if (draftKitItems.length === 0) {
+        showToast('Inclua ao menos um insumo na ficha técnica do kit.', 'error');
+        return;
+    }
+
+    const cmvInsumos = computeKitItemsCMV(draftKitItems);
+    const custoTotalGravado = cmvInsumos + custoExtra;
+
+    if (editingKitId) {
+        const idx = appState.kits.findIndex(k => k.id === editingKitId);
+        if (idx > -1) {
+            appState.kits[idx] = {
+                ...appState.kits[idx],
+                nome,
+                preco_venda: preco,
+                tipo_comissao: kitComissaoType,
+                valor_comissao: comissao,
+                custo_extra: custoExtra,
+                custo_total_gravado: custoTotalGravado,
+                itens_snapshot: JSON.parse(JSON.stringify(draftKitItems))
+            };
+            showToast(`Kit "${nome}" atualizado com sucesso!`);
+        }
+    } else {
+        const newKit = {
+            id: generateId('kit'),
+            nome,
+            preco_venda: preco,
+            tipo_comissao: kitComissaoType,
+            valor_comissao: comissao,
+            custo_extra: custoExtra,
+            custo_total_gravado: custoTotalGravado,
+            itens_snapshot: JSON.parse(JSON.stringify(draftKitItems))
+        };
+        appState.kits.unshift(newKit);
+        showToast(`Kit "${nome}" cadastrado com sucesso!`);
+    }
+
+    saveState(true);
+    closeKitBuilderModal();
+    renderKitsCards();
+    if (typeof renderBatchPlanner === 'function') renderBatchPlanner();
+}
+

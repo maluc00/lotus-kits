@@ -1,0 +1,75 @@
+{
+  "name": "gerenciador-de-margem",
+  "version": "1.0.0",
+  "description": "Sistema web avançado e completo para precificação profissional, formação de preços de venda, controle de custos em kits com ficha técnica congelada (snapshot BOM), controle de estoque de insumos e planejamento de lotes comerciais com lista de separação e compras (MRP).",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "node build.js",
+    "build:exe": "electron-builder --win portable nsis && powershell -Command \"if (Test-Path dist/electron/Lotus_Portable.exe) { Copy-Item dist/electron/Lotus_Portable.exe dist/Lotus_Portable.exe -Force }; if (Test-Path 'dist/electron/Lótus Setup 1.0.0.exe') { Copy-Item 'dist/electron/Lótus Setup 1.0.0.exe' dist/Lotus_Setup.exe -Force }; Write-Host 'Executáveis Windows gerados em dist/Lotus_Portable.exe e dist/Lotus_Setup.exe'\"",
+    "build:exe:portable": "electron-builder --win portable && powershell -Command \"if (Test-Path dist/electron/Lotus_Portable.exe) { Copy-Item dist/electron/Lotus_Portable.exe dist/Lotus_Portable.exe -Force; Write-Host 'EXE portátil copiado para dist/Lotus_Portable.exe' }\"",
+    "build:all": "npm run build && npm run build:apk && npm run build:exe",
+    "sync:android": "node build.js && npx cap sync android",
+    "build:apk": "npm run sync:android && powershell -Command \"$env:JAVA_HOME = 'C:\\Users\\allan\\.jdks\\jbr-21.0.11'; cd android; .\\gradlew.bat assembleDebug; if (Test-Path app/build/outputs/apk/debug/app-debug.apk) { Copy-Item app/build/outputs/apk/debug/app-debug.apk ../dist/Lotus.apk -Force; Write-Host 'APK gerado com sucesso em dist/Lotus.apk' }\"",
+    "open:android": "npx cap open android"
+  },
+  "build": {
+    "appId": "com.gestorpro.kits",
+    "productName": "Lótus",
+    "copyright": "Copyright © 2026 Lótus",
+    "directories": {
+      "output": "dist/electron"
+    },
+    "files": [
+      "index.html",
+      "manifest.json",
+      "icon.svg",
+      "icon.ico",
+      "icon.png",
+      "css/**/*",
+      "js/**/*",
+      "electron/**/*"
+    ],
+    "win": {
+      "icon": "icon.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Lótus"
+    },
+    "portable": {
+      "artifactName": "Lotus_Portable.exe"
+    }
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@capacitor/android": "^8.6.0",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/cli": "^8.6.0",
+    "@capacitor/core": "^8.6.0"
+  },
+  "devDependencies": {
+    "electron": "^45.2.3",
+    "electron-builder": "^26.18.0"
+  }
+}

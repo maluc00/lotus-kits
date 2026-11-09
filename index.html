@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark" data-lotus-mode="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f472b6">
+    <title>Lótus | Precificação, Ficha Técnica & Lotes</title>
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="manifest" href="manifest.json">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>tailwind.config = { darkMode: 'class', theme: { extend: { fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] } } } };</script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col md:flex-row transition-colors duration-200">
+
+    <!-- SIDEBAR DESKTOP -->
+    <aside class="hidden md:flex md:w-64 lg:w-72 md:flex-col md:fixed md:inset-y-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 z-30 select-none no-print">
+        <div class="p-5 flex items-center border-b border-slate-200 dark:border-slate-800">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-lotus-accent flex items-center justify-center text-white shadow-sm shrink-0"><span class="lotus-brand-icon flex items-center justify-center"></span></div>
+                <h1 class="font-bold text-lg leading-none tracking-tight">Lótus</h1>
+            </div>
+        </div>
+        <nav class="flex-1 p-3.5 space-y-1 overflow-y-auto">
+            <button onclick="switchTab('calc')" id="nav-desk-calc" class="nav-btn-desk w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all"><i data-lucide="calculator" class="w-4 h-4 shrink-0"></i><span>Calculadora de Bancada</span></button>
+            <button onclick="switchTab('itens')" id="nav-desk-itens" class="nav-btn-desk w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all">
+                <i data-lucide="package" class="w-4 h-4 shrink-0"></i>
+                <div class="flex-1 flex items-center justify-between min-w-0"><span class="truncate">Catálogo de Insumos</span><div class="flex items-center gap-1.5 shrink-0"><span id="low-stock-nav-dot" class="hidden w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span><span id="badge-count-itens" class="text-xs px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">0</span></div></div>
+            </button>
+            <button onclick="switchTab('kits')" id="nav-desk-kits" class="nav-btn-desk w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all">
+                <i data-lucide="boxes" class="w-4 h-4 shrink-0"></i>
+                <div class="flex-1 flex items-center justify-between min-w-0"><span class="truncate">Construtor de Kits</span><span id="badge-count-kits" class="text-xs px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">0</span></div>
+            </button>
+            <button onclick="switchTab('lotes')" id="nav-desk-lotes" class="nav-btn-desk w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all"><i data-lucide="clipboard-list" class="w-4 h-4 shrink-0"></i><span>Planejador de Lotes</span></button>
+            <button onclick="switchTab('historico')" id="nav-desk-historico" class="nav-btn-desk w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all"><i data-lucide="history" class="w-4 h-4 shrink-0"></i><span>Histórico</span></button>
+            <button onclick="switchTab('config')" id="nav-desk-config" class="nav-btn-desk w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all"><i data-lucide="sliders" class="w-4 h-4 shrink-0"></i><span>Parâmetros & Tema</span></button>
+        </nav>
+    </aside>
+
+    <!-- MOBILE HEADER -->
+    <header class="md:hidden sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-slate-200 dark:border-slate-800 px-4 py-3 flex items-center no-print">
+        <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-lotus-accent flex items-center justify-center text-white"><span class="lotus-brand-icon flex items-center justify-center"></span></div>
+            <span class="font-bold text-base leading-none">Lótus</span>
+        </div>
+    </header>
+
+    <main class="flex-1 md:ml-64 lg:ml-72 pb-24 md:pb-12">
+        <div class="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
+
+            <!-- ABA 1: CALCULADORA DE BANCADA -->
+            <section id="tab-calc" class="tab-section space-y-5">
+                <div><h2 class="text-2xl font-bold tracking-tight">Calculadora de Bancada</h2><p class="text-sm text-slate-500 dark:text-slate-400">Simule margens reais ou descubra preços de venda instantaneamente para produtos e kits avulsos.</p></div>
+
+                <!-- BANNER PANORÂMICO COM 4 CARDS HORIZONTAIS -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-1">
+                        <div class="flex items-center justify-between"><span id="calc-kpi-margem-title" class="text-xs font-semibold text-slate-400">Margem Líquida Real</span><div id="calc-semaphore-badge"></div></div>
+                        <span id="calc-kpi-margem-val" class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white block">55,7%</span>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-1">
+                        <span class="text-xs font-semibold text-slate-400 block">Lucro Líquido Real</span>
+                        <span id="calc-kpi-lucro-val" class="text-2xl font-bold tracking-tight text-emerald-500 block">R$ 25,05</span>
+                        <span id="calc-kpi-lucro-sub" class="text-[11px] text-slate-400 block truncate">Preço: R$ 45,00</span>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-1">
+                        <span class="text-xs font-semibold text-slate-400 block">Markup Multiplicador</span>
+                        <span id="calc-kpi-markup-val" class="text-2xl font-bold tracking-tight text-lotus-accent block">3.00x</span>
+                        <span id="calc-kpi-markup-sub" class="text-[11px] text-slate-400 block truncate">200,0% sobre CMV</span>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-1">
+                        <span class="text-xs font-semibold text-slate-400 block">Deduções Totais</span>
+                        <span id="calc-kpi-deducoes-val" class="text-2xl font-bold tracking-tight text-rose-500 block">R$ 4,95</span>
+                        <span id="calc-kpi-deducoes-sub" class="text-[11px] text-slate-400 block truncate">Imposto: R$ 2,70 | Com: R$ 2,25</span>
+                    </div>
+                </div>
+
+                <div id="calc-error-alert" class="hidden p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-500 text-xs font-semibold">A soma de margem alvo, impostos e comissões não pode atingir ou ultrapassar 100%.</div>
+
+                <!-- FORMULÁRIO PANORÂMICO -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+                        <h3 class="font-semibold text-sm flex items-center gap-2"><i data-lucide="sliders-horizontal" class="w-4 h-4 text-lotus-accent"></i> Parâmetros da Simulação</h3>
+                        <div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 self-start sm:self-auto">
+                            <button onclick="setCalcMode('A')" id="btn-calc-mode-a" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition bg-lotus-accent text-white shadow-sm">Descobrir Margem</button>
+                            <button onclick="setCalcMode('B')" id="btn-calc-mode-b" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">Formar Preço</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">Custo Direto / CMV (R$)</label>
+                            <div class="relative"><span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">R$</span><input type="number" id="calc-custo" step="0.01" min="0" value="15.00" onfocus="this.select()" oninput="runQuickCalc()" class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-semibold text-sm focus:outline-none"></div>
+                        </div>
+                        <div id="calc-field-preco-wrapper">
+                            <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">Preço de Venda Praticado (R$)</label>
+                            <div class="relative"><span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">R$</span><input type="number" id="calc-preco" step="0.01" min="0" value="45.00" onfocus="this.select()" oninput="runQuickCalc()" class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-semibold text-sm focus:outline-none"></div>
+                        </div>
+                        <div id="calc-field-alvo-wrapper" class="hidden">
+                            <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">Margem Líquida Alvo (%)</label>
+                            <div class="relative"><input type="number" id="calc-margem-alvo" step="0.5" min="0" max="95" value="50" onfocus="this.select()" oninput="runQuickCalc()" class="w-full pl-4 pr-9 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-semibold text-sm focus:outline-none"><span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">%</span></div>
+                            <div class="flex items-center gap-1.5 mt-2">
+                                <button type="button" onclick="setCalcMargemPreset(40)" class="calc-margem-preset-btn px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 dark:bg-slate-800">40%</button>
+                                <button type="button" onclick="setCalcMargemPreset(50)" class="calc-margem-preset-btn px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 dark:bg-slate-800">50%</button>
+                                <button type="button" onclick="setCalcMargemPreset(60)" class="calc-margem-preset-btn px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 dark:bg-slate-800">60%</button>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5"><label class="text-xs font-medium text-slate-500 dark:text-slate-400">Imposto sobre Venda (%)</label><button type="button" onclick="useDefaultTaxRate()" class="text-[11px] text-lotus-accent hover:underline">Usar padrão</button></div>
+                            <div class="relative"><input type="number" id="calc-imposto" step="0.1" min="0" max="100" value="6.0" onfocus="this.select()" oninput="runQuickCalc()" class="w-full pl-4 pr-9 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-semibold text-sm focus:outline-none"><span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">%</span></div>
+                        </div>
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5"><label class="text-xs font-medium text-slate-500 dark:text-slate-400">Comissão de Venda</label><div class="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 p-0.5"><button type="button" onclick="setCalcComissaoType('percent')" id="btn-calc-com-pct" class="px-2 py-0.5 text-[10px] font-bold rounded bg-lotus-accent text-white">%</button><button type="button" onclick="setCalcComissaoType('fixed')" id="btn-calc-com-fix" class="px-2 py-0.5 text-[10px] font-medium text-slate-400 rounded">R$</button></div></div>
+                            <div class="relative"><input type="number" id="calc-comissao" step="0.1" min="0" value="5.0" onfocus="this.select()" oninput="runQuickCalc()" class="w-full pl-4 pr-9 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-semibold text-sm focus:outline-none"><span id="calc-comissao-unit-label" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">%</span></div>
+                        </div>
+                    </div>
+
+                    <div class="pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+                        <button type="button" onclick="saveSimulatedAsInsumo()" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold flex items-center gap-2 transition"><i data-lucide="plus-circle" class="w-4 h-4 text-lotus-accent"></i> Salvar Custo como Insumo no Catálogo</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ABA 2: CATÁLOGO DE INSUMOS (100% LARGURA) -->
+            <section id="tab-itens" class="tab-section hidden space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div><h2 class="text-2xl font-bold tracking-tight">Catálogo de Insumos & Matérias-Primas</h2><p class="text-sm text-slate-500 dark:text-slate-400">Gerencie matérias-primas, produtos acabados, embalagens, fitas e etiquetas.</p></div>
+                    <div class="flex items-center gap-2.5">
+                        <button onclick="exportCatalogCSV()" class="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold flex items-center gap-2 hover:border-slate-300 dark:hover:border-slate-700 transition shadow-sm"><i data-lucide="download" class="w-3.5 h-3.5 text-emerald-500"></i> Exportar CSV</button>
+                        <button onclick="openNewInsumoModal()" class="px-4 py-2 rounded-xl bg-lotus-accent text-white text-xs font-semibold flex items-center gap-2 shadow-sm transition"><i data-lucide="plus" class="w-4 h-4"></i> Novo Insumo</button>
+                    </div>
+                </div>
+
+                <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+                    <div class="relative flex-1 min-w-0"><i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i><input type="text" id="catalog-search" oninput="handleCatalogSearch(this.value)" placeholder="Buscar insumo por nome..." class="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs focus:outline-none"></div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="catalog-category-filter" onchange="handleCategoryFilter(this.value)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs focus:outline-none"><option value="all">Todas as Categorias</option><option value="Produto">Produto</option><option value="Embalagem">Embalagem</option><option value="Brinde">Brinde</option><option value="Etiqueta">Etiqueta</option><option value="Outro">Outro</option></select>
+                        <select id="catalog-sort" onchange="handleCatalogSort(this.value)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs focus:outline-none"><option value="nome-asc">Nome (A-Z)</option><option value="nome-desc">Nome (Z-A)</option><option value="custo-desc">Maior Custo</option><option value="custo-asc">Menor Custo</option><option value="estoque-asc">Menor Estoque</option><option value="estoque-desc">Maior Estoque</option></select>
+                        <select id="catalog-page-size" onchange="handlePageSizeChange(this.value)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs focus:outline-none"><option value="10">10 / pág</option><option value="25">25 / pág</option><option value="50">50 / pág</option></select>
+                    </div>
+                </div>
+
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-left text-xs border-collapse"><thead class="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 font-semibold text-slate-500 dark:text-slate-400"><tr><th class="px-4 py-3">Insumo / Matéria-Prima</th><th class="px-4 py-3">Categoria</th><th class="px-4 py-3 text-right">Estoque Físico</th><th class="px-4 py-3 text-center">Uso em Kits</th><th class="px-4 py-3 text-right">Custo Unitário</th><th class="px-4 py-3 text-right">Ações</th></tr></thead><tbody id="catalog-table-body" class="divide-y divide-slate-100 dark:divide-slate-800/60"></tbody></table></div><div id="catalog-pagination-footer" class="p-4 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500"></div></div>
+            </section>
+
+            <!-- ABA 3: CONSTRUTOR DE KITS (100% LARGURA) -->
+            <section id="tab-kits" class="tab-section hidden space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div><h2 class="text-2xl font-bold tracking-tight">Construtor & Gestão de Kits</h2><p class="text-sm text-slate-500 dark:text-slate-400">Galeria de fichas técnicas estruturadas (BOM Snapshot) e capacidade produtiva.</p></div>
+                    <div class="flex items-center gap-2.5">
+                        <button onclick="exportKitsCSV()" class="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold flex items-center gap-2 hover:border-slate-300 dark:hover:border-slate-700 transition shadow-sm"><i data-lucide="download" class="w-3.5 h-3.5 text-emerald-500"></i> Exportar CSV</button>
+                        <button onclick="openKitBuilderModal()" class="px-4 py-2 rounded-xl bg-lotus-accent text-white text-xs font-semibold flex items-center gap-2 shadow-sm transition"><i data-lucide="plus" class="w-4 h-4"></i> Criar Novo Kit</button>
+                    </div>
+                </div>
+
+                <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row gap-3 items-center justify-between">
+                    <div class="relative flex-1 w-full"><i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i><input type="text" id="filter-kit-search" oninput="renderKitsCards()" placeholder="Buscar kit por nome comercial..." class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs focus:outline-none"></div>
+                    <select id="filter-kit-status" onchange="renderKitsCards()" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs focus:outline-none"><option value="todas">Todas as Margens</option><option value="ideal">Excelente (Ideal+)</option><option value="atencao">Meta (Atenção)</option><option value="critica">Crítica (&lt;25%)</option></select>
+                </div>
+                <div id="kits-cards-container"></div>
+            </section>
+
+            <!-- ABA 4: PLANEJADOR DE LOTES (LAYOUT VERTICAL TOP-DOWN) -->
+            <section id="tab-lotes" class="tab-section hidden space-y-6">
+                <div class="hidden print:block mb-4 pb-2 border-b border-slate-900 text-slate-900">
+                    <div class="flex justify-between items-end"><h2 class="text-base font-bold">Lótus — Ordem de Separação</h2><p id="print-emission-date" class="text-xs text-slate-500"></p></div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 no-print">
+                    <div><h2 class="text-2xl font-bold tracking-tight">Planejador de Lotes</h2></div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="dispatchBatchWhatsApp()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i> Despacho WhatsApp</button>
+                        <button onclick="copyBatchFaltantesToClipboard()" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold flex items-center gap-1.5 transition"><i data-lucide="copy" class="w-3.5 h-3.5"></i> Copiar Faltantes</button>
+                        <button onclick="reporEstoqueFaltantesLote()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-xs font-semibold flex items-center gap-1.5 transition"><i data-lucide="arrow-up-circle" class="w-3.5 h-3.5 text-emerald-500"></i> Repor Faltantes</button>
+                        <button onclick="darBaixaEstoqueLote()" class="px-3.5 py-2 rounded-xl bg-lotus-accent text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition"><i data-lucide="arrow-down-circle" class="w-3.5 h-3.5"></i> Baixa no Estoque</button>
+                        <button onclick="exportPickingCSV()" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold flex items-center gap-1.5 transition"><i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-500"></i> CSV</button>
+                        <button onclick="printProductionOrder()" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold flex items-center gap-1.5 transition"><i data-lucide="printer" class="w-3.5 h-3.5"></i> Imprimir</button>
+                        <button onclick="clearBatchQuantities()" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold flex items-center gap-1.5 transition"><i data-lucide="eraser" class="w-3.5 h-3.5"></i> Zerar</button>
+                    </div>
+                </div>
+
+                <!-- 1. RÉGUA SUPERIOR DE KPIS PANORÂMICOS -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                    <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm"><span class="text-[11px] text-slate-400 block">Total de Peças</span><span id="lote-kpi-pecas" class="text-xl font-bold">0 un</span></div>
+                    <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm"><span class="text-[11px] text-slate-400 block">Custo Produção (CMV)</span><span id="lote-kpi-cmv" class="text-xl font-bold text-slate-900 dark:text-white">R$ 0,00</span></div>
+                    <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm"><span class="text-[11px] text-slate-400 block">Faturamento Projetado</span><span id="lote-kpi-fat" class="text-xl font-bold text-lotus-accent">R$ 0,00</span></div>
+                    <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm"><span class="text-[11px] text-slate-400 block">Lucro Líquido Lote</span><span id="lote-kpi-lucro" class="text-xl font-bold text-emerald-500">R$ 0,00</span></div>
+                    <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm col-span-2 sm:col-span-1"><span class="text-[11px] text-slate-400 block">Margem Líquida Ponderada</span><div class="flex items-center gap-2"><span id="lote-kpi-margem" class="text-xl font-bold">0,0%</span><div id="lote-kpi-badge"></div></div></div>
+                </div>
+
+                <!-- 2. PAINEL DE SELEÇÃO DO LOTE (100% LARGURA) -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+                        <div class="flex items-center gap-3">
+                            <h3 class="font-semibold text-sm flex items-center gap-2"><i data-lucide="layers" class="w-4 h-4 text-lotus-accent"></i> Composição do Lote de Produção</h3>
+                            <div class="inline-flex p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                                <button type="button" onclick="setBatchItemsViewMode('kits')" id="btn-batch-mode-kits" class="px-2.5 py-1 text-xs font-bold rounded bg-lotus-accent text-white shadow-sm">Kits</button>
+                                <button type="button" onclick="setBatchItemsViewMode('avulsos')" id="btn-batch-mode-avulsos" class="px-2.5 py-1 text-xs font-semibold text-slate-400 rounded">Insumos Avulsos</button>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <label class="flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer select-none"><input type="checkbox" id="batch-filter-selected" onchange="toggleBatchOnlySelected(this.checked)" class="rounded text-lotus-accent focus:ring-0"><span>Apenas com quantidade</span></label>
+                            <div class="relative w-48"><i data-lucide="search" class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i><input type="text" id="batch-search-input" oninput="handleBatchSearch(this.value)" placeholder="Buscar no lote..." class="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs focus:outline-none"></div>
+                        </div>
+                    </div>
+                    <div id="batch-selection-container" class="space-y-2 max-h-[380px] overflow-y-auto pr-1"></div>
+                </div>
+
+                <!-- 3. ROMANEIO MRP & SEPARAÇÃO (100% LARGURA) -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                    <div><h3 class="font-semibold text-sm flex items-center gap-2"><i data-lucide="clipboard-check" class="w-4 h-4 text-lotus-accent"></i> Romaneio MRP & Separação de Matérias-Primas</h3><p class="text-[11px] text-slate-400">Demanda consolidada confrontando estoque físico e apontando saldo em falta a comprar.</p></div>
+                    <div class="overflow-x-auto"><table class="w-full text-left text-xs border-collapse"><thead class="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 font-semibold text-slate-500 dark:text-slate-400"><tr><th class="px-4 py-3">Insumo</th><th class="px-4 py-3 text-right">Demanda Total</th><th class="px-4 py-3 text-right">Estoque Físico</th><th class="px-4 py-3 text-right">Saldo a Repor</th><th class="px-4 py-3 text-center">Status</th><th class="px-4 py-3 text-right">Custo Reposição</th></tr></thead><tbody id="batch-picking-table-body" class="divide-y divide-slate-100 dark:divide-slate-800/60"></tbody></table></div>
+                </div>
+            </section>
+
+            <!-- ABA 5: HISTÓRICO DE MOVIMENTAÇÕES -->
+            <section id="tab-historico" class="tab-section hidden space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div><h2 class="text-2xl font-bold tracking-tight">Histórico de Movimentações</h2><p class="text-sm text-slate-500 dark:text-slate-400">Registro cronológico de entradas de compras, saídas avulsas e montagens.</p></div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="openNovaCompraModal()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition"><i data-lucide="plus" class="w-3.5 h-3.5"></i> Nova Compra / Entrada</button>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+                    <div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                        <button type="button" onclick="setHistoryTab('entradas')" id="btn-history-tab-entradas" class="px-4 py-2 rounded-xl text-xs font-bold transition bg-lotus-accent text-white shadow-sm">Compras & Entradas</button>
+                        <button type="button" onclick="setHistoryTab('saidas')" id="btn-history-tab-saidas" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white transition">Baixas, Vendas & Saídas</button>
+                    </div>
+                </div>
+                <div id="history-content-container"></div>
+            </section>
+
+            <!-- ABA 6: PARÂMETROS & TEMA -->
+            <section id="tab-config" class="tab-section hidden space-y-6">
+                <div><h2 class="text-2xl font-bold tracking-tight">Parâmetros, Tema & Backup</h2><p class="text-sm text-slate-500 dark:text-slate-400">Configure impostos, metas de rentabilidade, aparência do Lótus e segurança dos dados.</p></div>
+                <div id="config-backup-alert-banner" class="hidden p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-500 text-xs font-semibold flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5"><i data-lucide="alert-triangle" class="w-5 h-5 shrink-0"></i><span>Atenção: Faz mais de 7 dias desde o último backup exportado. Exporte seus dados para segurança!</span></div>
+                    <button type="button" onclick="exportLotusBackupJSON()" class="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-bold shrink-0">Fazer Backup Agora</button>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                        <h3 class="font-bold text-sm flex items-center gap-2"><i data-lucide="palette" class="w-4 h-4 text-lotus-accent"></i> Aparência & Motor de Temas Lótus</h3>
+                        <div><label class="block text-xs font-medium text-slate-400 mb-2">Modo de Base</label><div class="grid grid-cols-2 gap-2"><button type="button" onclick="setLotusBaseMode('dark')" data-lotus-mode-btn="dark">Modo Escuro</button><button type="button" onclick="setLotusBaseMode('light')" data-lotus-mode-btn="light">Modo Claro</button></div></div>
+                        <div class="pt-2"><label class="block text-xs font-medium text-slate-400 mb-2">Cor de Acento do Sistema</label><div class="flex items-center gap-2.5 flex-wrap"><button type="button" onclick="setLotusAccent('#f472b6')" data-lotus-accent-btn="#f472b6" title="Rosa Lótus (Padrão)"></button><button type="button" onclick="setLotusAccent('#6366f1')" data-lotus-accent-btn="#6366f1" title="Índigo Real"></button><button type="button" onclick="setLotusAccent('#10b981')" data-lotus-accent-btn="#10b981" title="Esmeralda"></button><button type="button" onclick="setLotusAccent('#f59e0b')" data-lotus-accent-btn="#f59e0b" title="Âmbar Solar"></button><button type="button" onclick="setLotusAccent('#8b5cf6')" data-lotus-accent-btn="#8b5cf6" title="Violeta Imperial"></button><div class="flex items-center gap-1.5 ml-2"><label class="text-[11px] text-slate-400 font-medium">Livre:</label><input type="color" onchange="setLotusAccent(this.value)" class="lotus-custom-color-input w-7 h-7 rounded cursor-pointer bg-transparent border-0"></div></div></div>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                        <h3 class="font-bold text-sm flex items-center gap-2"><i data-lucide="percent" class="w-4 h-4 text-lotus-accent"></i> Parâmetros Fiscais & Metas</h3>
+                        <div><label class="block text-xs font-medium text-slate-400 mb-1">Alíquota Global de Imposto (%)</label><input type="number" id="config-tax-input" step="0.1" min="0" max="100" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-bold text-sm"></div>
+                        <div class="grid grid-cols-2 gap-3"><div><label class="block text-xs font-medium text-slate-400 mb-1">Margem Crítica (&lt; %)</label><input type="number" id="config-margin-crit-input" step="1" min="0" max="100" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-bold text-xs"></div><div><label class="block text-xs font-medium text-slate-400 mb-1">Margem Ideal (≥ %)</label><input type="number" id="config-margin-ideal-input" step="1" min="0" max="100" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-bold text-xs"></div></div>
+                        <button type="button" onclick="saveConfigParameters()" class="w-full py-2.5 rounded-xl bg-lotus-accent text-white font-bold text-xs shadow-sm">Salvar Parâmetros</button>
+                    </div>
+                </div>
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                    <h3 class="font-bold text-sm flex items-center gap-2"><i data-lucide="database" class="w-4 h-4 text-emerald-500"></i> Backup & Recuperação Segura (JSON)</h3>
+                    <div id="config-counters-container" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+                    <div class="flex flex-wrap items-center gap-3 pt-2">
+                        <button type="button" onclick="exportLotusBackupJSON()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-2 shadow-sm transition"><i data-lucide="download" class="w-4 h-4"></i> Exportar Backup Completo (JSON)</button>
+                        <label class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-xs font-bold flex items-center gap-2 cursor-pointer transition"><i data-lucide="upload" class="w-4 h-4 text-lotus-accent"></i> Importar Backup JSON<input type="file" id="config-import-file" accept=".json" onchange="importLotusBackupJSON(event)" class="hidden"></label>
+                        <button type="button" onclick="resetDatabaseToDemo()" class="px-4 py-2.5 rounded-xl border border-rose-500/30 text-rose-500 hover:bg-rose-500/10 text-xs font-bold transition ml-auto">Restaurar Dados Demo</button>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- BOTTOM NAV MOBILE -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-t border-slate-200 dark:border-slate-800 flex justify-around py-2 z-30 select-none no-print">
+        <button onclick="switchTab('calc')" class="nav-btn-mobile flex flex-col items-center gap-0.5 text-xs text-slate-400 p-1"><i data-lucide="calculator" class="w-5 h-5"></i><span>Calc</span></button>
+        <button onclick="switchTab('itens')" class="nav-btn-mobile flex flex-col items-center gap-0.5 text-xs text-slate-400 p-1"><i data-lucide="package" class="w-5 h-5"></i><span>Itens</span></button>
+        <button onclick="switchTab('kits')" class="nav-btn-mobile flex flex-col items-center gap-0.5 text-xs text-slate-400 p-1"><i data-lucide="boxes" class="w-5 h-5"></i><span>Kits</span></button>
+        <button onclick="switchTab('lotes')" class="nav-btn-mobile flex flex-col items-center gap-0.5 text-xs text-slate-400 p-1"><i data-lucide="clipboard-list" class="w-5 h-5"></i><span>Lotes</span></button>
+        <button onclick="switchTab('historico')" class="nav-btn-mobile flex flex-col items-center gap-0.5 text-xs text-slate-400 p-1"><i data-lucide="history" class="w-5 h-5"></i><span>Histórico</span></button>
+        <button onclick="switchTab('config')" class="nav-btn-mobile flex flex-col items-center gap-0.5 text-xs text-slate-400 p-1"><i data-lucide="sliders" class="w-5 h-5"></i><span>Ajustes</span></button>
+    </nav>
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toast" class="hidden fixed bottom-20 md:bottom-8 right-4 md:right-8 z-50 bg-slate-900 dark:bg-slate-800 text-white border border-slate-700 px-4 py-3 rounded-2xl shadow-xl flex items-center gap-3 text-xs max-w-sm"><i id="toast-icon" data-lucide="info" class="w-4 h-4 shrink-0 text-lotus-accent"></i><span id="toast-message" class="font-medium"></span></div>
+
+    <!-- MODAL ASSÍNCRONO GENÉRICO -->
+    <div id="app-modal-backdrop" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm items-center justify-center p-4 no-print"><div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4 modal-animate-in"><div class="flex items-center gap-3"><div class="w-10 h-10 rounded-xl bg-lotus-soft border flex items-center justify-center shrink-0"><i id="app-modal-icon" data-lucide="help-circle" class="w-5 h-5"></i></div><div><h3 id="app-modal-title" class="font-bold text-base">Título</h3><p id="app-modal-subtitle" class="text-xs text-slate-400">Subtítulo</p></div></div><div id="app-modal-body" class="space-y-3"></div><div class="flex justify-end gap-2 pt-2"><button type="button" id="app-modal-cancel" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-medium">Cancelar</button><button type="button" id="app-modal-confirm" class="px-4 py-2 rounded-xl bg-lotus-accent text-white font-bold text-xs shadow-sm">Confirmar</button></div></div></div>
+
+    <!-- MODAL DE CONSTRUTOR DE KITS (WIDESCREEN) -->
+    <div id="kit-builder-modal-backdrop" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm items-center justify-center p-3 sm:p-5 no-print"><div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl modal-animate-in overflow-hidden"><div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0"><div class="flex items-center gap-2.5"><div class="w-8 h-8 rounded-lg bg-lotus-soft border flex items-center justify-center text-lotus-accent"><i data-lucide="boxes" class="w-4 h-4"></i></div><h3 id="kit-builder-modal-title" class="font-bold text-base">Montar Novo Kit Comercial</h3></div><button type="button" onclick="closeKitBuilderModal()" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button></div><div class="p-6 overflow-y-auto flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6"><div class="lg:col-span-7 space-y-4"><input type="hidden" id="kit-edit-id"><div><label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Nome Comercial do Kit *</label><input type="text" id="kit-nome" placeholder="Ex: Kit Cuidados Relaxantes (Vela + Sabonete)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-semibold text-xs focus:outline-none"></div><div class="space-y-1.5"><label class="block text-xs font-medium text-slate-500 dark:text-slate-400">Adicionar Insumo à Ficha Técnica</label><div class="flex gap-2"><select id="kit-select-insumo" class="flex-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs focus:outline-none"></select><input type="number" id="kit-insumo-qty" min="1" step="1" value="1" class="w-16 px-2 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-center font-bold text-xs"><button type="button" onclick="addInsumoToCurrentKit()" class="px-3 py-2 rounded-xl bg-lotus-accent text-white font-semibold text-xs flex items-center gap-1 shadow-sm shrink-0"><i data-lucide="plus" class="w-3.5 h-3.5"></i> Incluir</button></div></div><div><label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">Itens Inclusos na Ficha Técnica (Snapshot Congelado)</label><div id="kit-builder-items-container" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div></div><div><label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Custo Adicional de Montagem / Mão de Obra (R$)</label><input type="number" id="kit-custo-extra" step="0.01" min="0" value="0.00" oninput="calculateKitBuilderPreview()" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-semibold text-xs"></div></div><div class="lg:col-span-5 bg-slate-50 dark:bg-slate-950/60 p-5 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between space-y-4"><div><div class="flex items-center justify-between mb-3"><h4 class="font-bold text-xs uppercase tracking-wider text-slate-400">Precificação & Rentabilidade</h4><div id="kit-preview-badge"></div></div><div class="space-y-3"><div><label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Preço de Venda Praticado (R$) *</label><input type="number" id="kit-preco-venda" step="0.01" min="0" value="0.00" oninput="calculateKitBuilderPreview()" class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 font-bold text-base focus:outline-none"></div><div><div class="flex items-center justify-between mb-1"><label class="text-xs font-medium text-slate-500 dark:text-slate-400">Comissão de Venda</label><div class="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 p-0.5"><button type="button" onclick="setKitComissaoType('percent')" id="kit-btn-com-pct" class="px-2 py-0.5 text-[10px] font-bold rounded bg-lotus-accent text-white">%</button><button type="button" onclick="setKitComissaoType('fixed')" id="kit-btn-com-fix" class="px-2 py-0.5 text-[10px] font-medium text-slate-400 rounded">R$</button></div></div><input type="number" id="kit-comissao-val" step="0.1" min="0" value="0.0" oninput="calculateKitBuilderPreview()" class="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 font-semibold text-xs"></div><div><span class="block text-xs font-medium text-slate-400 mb-1.5">Sugerir Preço por Margem Alvo:</span><div class="grid grid-cols-3 gap-1.5"><button type="button" onclick="suggestKitPriceForMargin(40)" class="py-1 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:border-lotus-accent">40%</button><button type="button" onclick="suggestKitPriceForMargin(50)" class="py-1 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:border-lotus-accent">Meta 50%</button><button type="button" onclick="suggestKitPriceForMargin(60)" class="py-1 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:border-lotus-accent">60%</button></div></div></div><div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1.5 text-xs"><div class="flex justify-between text-slate-400"><span>Custo Total do Kit (CMV):</span><strong id="kit-preview-cmv" class="text-slate-900 dark:text-white font-bold">R$ 0,00</strong></div><div class="flex justify-between text-slate-400"><span>Imposto Estimado:</span><span id="kit-preview-imposto" class="text-rose-500 font-semibold">- R$ 0,00</span></div><div class="flex justify-between text-slate-400"><span>Comissão Estimada:</span><span id="kit-preview-comissao" class="text-rose-500 font-semibold">- R$ 0,00</span></div><div class="flex justify-between text-sm pt-2 border-t border-slate-200 dark:border-slate-800"><span class="font-bold text-slate-700 dark:text-slate-300">Lucro Líquido:</span><strong id="kit-preview-lucro" class="text-emerald-500 font-bold">R$ 0,00</strong></div><div class="flex justify-between text-xs"><span class="text-slate-400">Margem Real:</span><strong id="kit-preview-margem" class="font-bold">0,0%</strong></div></div></div><button type="button" onclick="saveKit()" class="w-full py-3 rounded-xl bg-lotus-accent text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition"><i data-lucide="save" class="w-4 h-4"></i> Salvar Kit no Catálogo</button></div></div></div></div>
+
+    <!-- MODAL DE NOVA COMPRA / ENTRADA -->
+    <div id="nova-compra-modal-backdrop" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm items-center justify-center p-3 sm:p-5 no-print"><div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl modal-animate-in overflow-hidden"><div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0"><h3 class="font-bold text-base flex items-center gap-2"><i data-lucide="shopping-bag" class="w-5 h-5 text-emerald-500"></i> Registrar Compra / Entrada de Insumos</h3><button type="button" onclick="closeNovaCompraModal()" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button></div><div class="p-6 overflow-y-auto flex-1 space-y-4"><div><label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Fornecedor / Distribuidor *</label><input type="text" id="compra-fornecedor" placeholder="Ex: Distribuidora Aromas & Essências" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-semibold text-xs focus:outline-none"></div><div class="space-y-1.5"><label class="block text-xs font-medium text-slate-500 dark:text-slate-400">Adicionar Insumo à Nota de Compra</label><div class="flex gap-2"><select id="compra-select-insumo" class="flex-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs focus:outline-none"></select><button type="button" onclick="addInsumoToDraftCompra()" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white font-semibold text-xs flex items-center gap-1 shadow-sm shrink-0"><i data-lucide="plus" class="w-3.5 h-3.5"></i> Incluir</button></div></div><div><label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">Itens desta Compra (Quantidade e Custo Pago)</label><div id="compra-modal-items-container" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div></div><div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs"><span class="text-slate-400">Total da Compra:</span><strong id="compra-total-preview" class="text-base font-bold text-slate-900 dark:text-white">R$ 0,00</strong></div></div><div class="px-6 py-3 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2 shrink-0 bg-slate-50/50 dark:bg-slate-900/50"><button type="button" onclick="closeNovaCompraModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-medium">Cancelar</button><button type="button" onclick="salvarNovaCompra()" class="px-5 py-2 rounded-xl bg-emerald-600 text-white font-bold text-xs shadow-sm">Confirmar Entrada no Estoque</button></div></div></div>
+
+    <!-- MODAL DE BAIXA AVULSA DE INSUMO -->
+    <div id="baixa-insumo-modal-backdrop" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm items-center justify-center p-4 no-print"><div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4 modal-animate-in"><div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3"><h3 id="baixa-insumo-modal-title" class="font-bold text-base flex items-center gap-2 text-amber-500"><i data-lucide="arrow-down-circle" class="w-5 h-5"></i> Registrar Saída Avulsa</h3><button type="button" onclick="closeBaixaInsumoModal()" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button></div><input type="hidden" id="baixa-insumo-id"><div class="space-y-3 text-xs"><div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 flex justify-between"><span class="text-slate-400">Saldo Atual em Estoque:</span><strong id="baixa-insumo-saldo-disp" class="font-bold">0 un</strong></div><div><label class="block font-medium text-slate-500 dark:text-slate-400 mb-1">Quantidade a Baixar *</label><input type="number" id="baixa-insumo-qty" min="0.01" step="1" value="1" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-bold"></div><div><label class="block font-medium text-slate-500 dark:text-slate-400 mb-1">Motivo da Saída *</label><select id="baixa-insumo-motivo" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-semibold"><option value="Venda Direta">Venda Direta (Insumo Avulso)</option><option value="Avaria / Perda">Avaria / Perda / Vencimento</option><option value="Consumo Interno">Consumo Interno / Amostra</option></select></div><div><label class="block font-medium text-slate-500 dark:text-slate-400 mb-1">Observações (Opcional)</label><input type="text" id="baixa-insumo-desc" placeholder="Ex: Quebra de frasco na bancada" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800"></div></div><div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeBaixaInsumoModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-medium">Cancelar</button><button type="button" onclick="confirmarBaixaInsumo()" class="px-4 py-2 rounded-xl bg-amber-500 text-white font-bold text-xs">Confirmar Baixa</button></div></div></div>
+
+    <!-- MODAL DE MONTAGEM DE KITS -->
+    <div id="montar-kit-modal-backdrop" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm items-center justify-center p-4 no-print"><div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4 modal-animate-in"><div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3"><h3 id="montar-kit-modal-title" class="font-bold text-base flex items-center gap-2 text-emerald-500"><i data-lucide="hammer" class="w-5 h-5"></i> Montar Kits de Bancada</h3><button type="button" onclick="closeMontarKitModal()" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button></div><input type="hidden" id="montar-kit-id"><div class="space-y-3 text-xs"><div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 flex justify-between"><span class="text-slate-400">Capacidade Máxima:</span><strong id="montar-kit-modal-max" class="font-bold text-emerald-500">0 un</strong></div><div><label class="block font-medium text-slate-500 dark:text-slate-400 mb-1">Quantidade de Kits a Montar *</label><input type="number" id="montar-kit-qty" min="1" step="1" value="1" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-bold text-sm"></div><p class="text-[11px] text-slate-400 leading-relaxed">Os insumos correspondentes serão descontados automaticamente do catálogo e adicionados ao saldo pronto deste kit.</p></div><div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeMontarKitModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-medium">Cancelar</button><button type="button" onclick="confirmarMontagemKit()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white font-bold text-xs">Confirmar Montagem</button></div></div></div>
+
+    <!-- MODAL DE BAIXA DE KITS PRONTOS -->
+    <div id="baixar-kit-modal-backdrop" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm items-center justify-center p-4 no-print"><div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4 modal-animate-in"><div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3"><h3 id="baixar-kit-modal-title" class="font-bold text-base flex items-center gap-2 text-lotus-accent"><i data-lucide="package-minus" class="w-5 h-5"></i> Saída de Kits Prontos</h3><button type="button" onclick="closeBaixarKitProntoModal()" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button></div><input type="hidden" id="baixar-kit-id"><div class="space-y-3 text-xs"><div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 flex justify-between"><span class="text-slate-400">Saldo Pronto em Prateleira:</span><strong id="baixar-kit-modal-saldo" class="font-bold text-lotus-accent">0 un</strong></div><div><label class="block font-medium text-slate-500 dark:text-slate-400 mb-1">Quantidade Vendida / Baixada *</label><input type="number" id="baixar-kit-qty" min="1" step="1" value="1" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-bold text-sm"></div><div><label class="block font-medium text-slate-500 dark:text-slate-400 mb-1">Motivo da Saída *</label><select id="baixar-kit-motivo" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-semibold"><option value="Venda Direta">Venda Direta</option><option value="Avaria / Perda">Avaria / Danificado</option><option value="Demonstração / Brinde">Demonstração / Brinde</option></select></div></div><div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeBaixarKitProntoModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-medium">Cancelar</button><button type="button" onclick="confirmarBaixaKitPronto()" class="px-4 py-2 rounded-xl bg-lotus-accent text-white font-bold text-xs">Registrar Saída</button></div></div></div>
+
+    <script src="js/state.js"></script>
+    <script src="js/ui-theme.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/modals.js"></script>
+    <script src="js/calc.js"></script>
+    <script src="js/sensitivity.js"></script>
+    <script src="js/catalog-state.js"></script>
+    <script src="js/catalog-ui.js"></script>
+    <script src="js/kits-core.js"></script>
+    <script src="js/kits-builder.js"></script>
+    <script src="js/kits-ui.js"></script>
+    <script src="js/batch-core.js"></script>
+    <script src="js/batch-ui.js"></script>
+    <script src="js/history-state.js"></script>
+    <script src="js/history-ui.js"></script>
+    <script src="js/config.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
