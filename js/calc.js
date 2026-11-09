@@ -117,8 +117,8 @@ function setCalcMode(mode) {
     const btnA = document.getElementById('btn-calc-mode-a');
     const btnB = document.getElementById('btn-calc-mode-b');
     const wrapPreco = document.getElementById('calc-field-preco-wrapper');
-    const wrapMargem = document.getElementById('calc-field-margem-wrapper');
-    const resultLabel = document.getElementById('calc-main-result-label');
+    const wrapMargem = document.getElementById('calc-field-margem-wrapper') || document.getElementById('calc-field-alvo-wrapper');
+    const resultLabel = document.getElementById('calc-main-result-label') || document.getElementById('calc-kpi-margem-title');
     const roundWrap = document.getElementById('calc-psychological-round-wrap');
 
     // Se estava formando preço (Modo B) e voltou para Modo A, aproveita o preço recém-formado
@@ -128,15 +128,15 @@ function setCalcMode(mode) {
     }
 
     if (mode === 'A') {
-        if (btnA) btnA.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-lotus-accent shadow-sm';
-        if (btnB) btnB.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+        if (btnA) btnA.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition bg-lotus-accent text-white shadow-sm';
+        if (btnB) btnB.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
         if (wrapPreco) wrapPreco.classList.remove('hidden');
         if (wrapMargem) wrapMargem.classList.add('hidden');
         if (roundWrap) roundWrap.classList.add('hidden');
         if (resultLabel) resultLabel.textContent = 'Margem Líquida Real';
     } else {
-        if (btnB) btnB.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-lotus-accent shadow-sm';
-        if (btnA) btnA.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+        if (btnB) btnB.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition bg-lotus-accent text-white shadow-sm';
+        if (btnA) btnA.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
         if (wrapPreco) wrapPreco.classList.add('hidden');
         if (wrapMargem) wrapMargem.classList.remove('hidden');
         if (roundWrap) roundWrap.classList.remove('hidden');
@@ -146,18 +146,20 @@ function setCalcMode(mode) {
 }
 
 function setCalcComissaoType(type) {
-    calcComissaoType = type;
-    const pctBtn = document.getElementById('calc-com-pct-btn');
-    const fixBtn = document.getElementById('calc-com-fix-btn');
-    const suffix = document.getElementById('calc-comissao-suffix');
+    const isPercent = type === 'percent' || type === 'percentual';
+    calcComissaoType = isPercent ? 'percentual' : 'fixo';
 
-    if (type === 'percentual') {
-        if (pctBtn) pctBtn.className = 'px-2 py-0.5 rounded-md bg-lotus-accent font-medium shadow-sm';
-        if (fixBtn) fixBtn.className = 'px-2 py-0.5 rounded-md text-slate-500 dark:text-slate-400 font-medium';
+    const pctBtn = document.getElementById('calc-com-pct-btn') || document.getElementById('btn-calc-com-pct');
+    const fixBtn = document.getElementById('calc-com-fix-btn') || document.getElementById('btn-calc-com-fix');
+    const suffix = document.getElementById('calc-comissao-suffix') || document.getElementById('calc-comissao-unit-label');
+
+    if (isPercent) {
+        if (pctBtn) pctBtn.className = 'px-2.5 py-1 text-xs font-bold rounded bg-lotus-accent text-white btn-press';
+        if (fixBtn) fixBtn.className = 'px-2.5 py-1 text-xs font-medium text-slate-400 rounded btn-press';
         if (suffix) suffix.textContent = '%';
     } else {
-        if (fixBtn) fixBtn.className = 'px-2 py-0.5 rounded-md bg-lotus-accent font-medium shadow-sm';
-        if (pctBtn) pctBtn.className = 'px-2 py-0.5 rounded-md text-slate-500 dark:text-slate-400 font-medium';
+        if (fixBtn) fixBtn.className = 'px-2.5 py-1 text-xs font-bold rounded bg-lotus-accent text-white btn-press';
+        if (pctBtn) pctBtn.className = 'px-2.5 py-1 text-xs font-medium text-slate-400 rounded btn-press';
         if (suffix) suffix.textContent = 'R$';
     }
     runQuickCalc();
@@ -169,6 +171,9 @@ function setQuickCalcMargemPreset(pct) {
         input.value = Number(pct).toFixed(1);
         runQuickCalc();
     }
+}
+function setCalcMargemPreset(pct) {
+    return setQuickCalcMargemPreset(pct);
 }
 
 function applyPsychologicalPriceInCalc(ending) {
@@ -190,6 +195,9 @@ function useDefaultTaxInCalc() {
         runQuickCalc();
         showToast('Alíquota padrão aplicada à simulação.', 'info');
     }
+}
+function useDefaultTaxRate() {
+    return useDefaultTaxInCalc();
 }
 
 function resetQuickCalc() {
@@ -344,4 +352,34 @@ async function saveSimulatedAsInsumo() {
     saveState(true);
     showToast(`"${newItem.nome}" adicionado ao Catálogo!`);
     switchTab('itens');
+}
+
+/**
+ * Ponte de Fluxo: Cria um Kit diretamente dos valores simulados na Calculadora
+ */
+function createKitFromQuickCalc() {
+    const elCusto = document.getElementById('calc-custo');
+    const elPreco = document.getElementById('calc-preco');
+    const elCom = document.getElementById('calc-comissao');
+
+    const custo = Math.max(0, Number(elCusto ? elCusto.value : 0) || 0);
+    const preco = Math.max(0, Number(elPreco ? elPreco.value : 0) || 0);
+    const com = Math.max(0, Number(elCom ? elCom.value : 0) || 0);
+
+    switchTab('kits');
+    if (typeof openKitBuilderModal === 'function') {
+        openKitBuilderModal();
+        const kitPreco = document.getElementById('kit-preco-venda');
+        const kitCom = document.getElementById('kit-comissao-val');
+        const kitExtra = document.getElementById('kit-custo-extra');
+
+        if (kitPreco) kitPreco.value = preco.toFixed(2);
+        if (kitCom) kitCom.value = com;
+        if (kitExtra && custo > 0) kitExtra.value = custo.toFixed(2);
+
+        if (typeof calculateKitBuilderPreview === 'function') {
+            calculateKitBuilderPreview();
+        }
+    }
+    showToast('Valores da simulação transferidos para o novo Kit.', 'success');
 }

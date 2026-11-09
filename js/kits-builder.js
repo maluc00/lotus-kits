@@ -23,8 +23,8 @@ function openKitBuilderModal(kitId = null) {
         kitComissaoType = kit.tipo_comissao || 'percentual';
 
         const elNome = document.getElementById('kit-nome');
-        const elPreco = document.getElementById('kit-preco');
-        const elCom = document.getElementById('kit-comissao');
+        const elPreco = document.getElementById('kit-preco') || document.getElementById('kit-preco-venda');
+        const elCom = document.getElementById('kit-comissao') || document.getElementById('kit-comissao-val');
         const elExtra = document.getElementById('kit-custo-extra');
 
         if (elNome) elNome.value = kit.nome || '';
@@ -62,8 +62,8 @@ function closeKitBuilderModal() {
 function resetKitDraft() {
     draftKitItems = [];
     const elNome = document.getElementById('kit-nome');
-    const elPreco = document.getElementById('kit-preco');
-    const elCom = document.getElementById('kit-comissao');
+    const elPreco = document.getElementById('kit-preco') || document.getElementById('kit-preco-venda');
+    const elCom = document.getElementById('kit-comissao') || document.getElementById('kit-comissao-val');
     const elExtra = document.getElementById('kit-custo-extra');
 
     if (elNome) elNome.value = '';
@@ -175,7 +175,7 @@ function removeDraftItem(index) {
 }
 
 function renderDraftKitTable() {
-    const container = document.getElementById('kit-draft-table-container');
+    const container = document.getElementById('kit-draft-table-container') || document.getElementById('kit-builder-items-container');
     const counterEl = document.getElementById('kit-draft-items-count');
     if (!container) return;
 
@@ -218,8 +218,8 @@ function renderDraftKitTable() {
 function updateKitPreview() {
     const rawCMV = computeKitItemsCMV(draftKitItems);
     const custoExtra = Math.max(0, Number(document.getElementById('kit-custo-extra')?.value) || 0);
-    const precoVenda = Math.max(0, Number(document.getElementById('kit-preco')?.value) || 0);
-    const comissaoVal = Math.max(0, Number(document.getElementById('kit-comissao')?.value) || 0);
+    const precoVenda = Math.max(0, Number(document.getElementById('kit-preco')?.value || document.getElementById('kit-preco-venda')?.value) || 0);
+    const comissaoVal = Math.max(0, Number(document.getElementById('kit-comissao')?.value || document.getElementById('kit-comissao-val')?.value) || 0);
 
     const m = calculateKitMetrics({
         precoVenda,
@@ -229,12 +229,12 @@ function updateKitPreview() {
         valorComissao: comissaoVal
     });
 
-    const elCmv = document.getElementById('kit-prev-cmv');
-    const elImp = document.getElementById('kit-prev-imposto');
-    const elCom = document.getElementById('kit-prev-comissao');
-    const elLucro = document.getElementById('kit-prev-lucro');
-    const elMargem = document.getElementById('kit-prev-margem');
-    const elBadge = document.getElementById('kit-prev-semaphore-badge');
+    const elCmv = document.getElementById('kit-prev-cmv') || document.getElementById('kit-preview-cmv');
+    const elImp = document.getElementById('kit-prev-imposto') || document.getElementById('kit-preview-imposto');
+    const elCom = document.getElementById('kit-prev-comissao') || document.getElementById('kit-preview-comissao');
+    const elLucro = document.getElementById('kit-prev-lucro') || document.getElementById('kit-preview-lucro');
+    const elMargem = document.getElementById('kit-prev-margem') || document.getElementById('kit-preview-margem');
+    const elBadge = document.getElementById('kit-prev-semaphore-badge') || document.getElementById('kit-preview-badge');
 
     if (elCmv) elCmv.textContent = formatCurrency(m.cmv);
     if (elImp) elImp.textContent = `- ${formatCurrency(m.impostoReais)}`;
@@ -251,7 +251,7 @@ function suggestPriceForKit(targetMarginPct) {
     const rawCMV = computeKitItemsCMV(draftKitItems);
     const custoExtra = Math.max(0, Number(document.getElementById('kit-custo-extra')?.value) || 0);
     const cmvTotal = rawCMV + custoExtra;
-    const comissaoVal = Math.max(0, Number(document.getElementById('kit-comissao')?.value) || 0);
+    const comissaoVal = Math.max(0, Number(document.getElementById('kit-comissao')?.value || document.getElementById('kit-comissao-val')?.value) || 0);
 
     const sug = suggestPriceByTargetMargin({
         cmvTotal,
@@ -265,13 +265,13 @@ function suggestPriceForKit(targetMarginPct) {
         return;
     }
 
-    const precoInput = document.getElementById('kit-preco');
+    const precoInput = document.getElementById('kit-preco') || document.getElementById('kit-preco-venda');
     if (precoInput) precoInput.value = sug.precoSugerido.toFixed(2);
     updateKitPreview();
 }
 
 function roundKitSalePrice(ending) {
-    const input = document.getElementById('kit-preco');
+    const input = document.getElementById('kit-preco') || document.getElementById('kit-preco-venda');
     const val = Number(input?.value) || 0;
     if (val <= 0) return;
     const baseInt = Math.floor(val);
@@ -283,18 +283,19 @@ function roundKitSalePrice(ending) {
 }
 
 function setKitComissaoType(type) {
-    kitComissaoType = type;
-    const pctBtn = document.getElementById('btn-kit-com-pct');
-    const fixBtn = document.getElementById('btn-kit-com-fix');
+    const isPercent = type === 'percent' || type === 'percentual';
+    kitComissaoType = isPercent ? 'percentual' : 'fixo';
+    const pctBtn = document.getElementById('btn-kit-com-pct') || document.getElementById('kit-btn-com-pct');
+    const fixBtn = document.getElementById('btn-kit-com-fix') || document.getElementById('kit-btn-com-fix');
     const suffix = document.getElementById('kit-comissao-suffix');
 
-    if (type === 'percentual') {
-        if (pctBtn) pctBtn.className = 'px-2 py-0.5 rounded-md bg-lotus-accent text-white font-medium shadow-sm';
-        if (fixBtn) fixBtn.className = 'px-2 py-0.5 rounded-md text-slate-500 dark:text-slate-400 font-medium';
+    if (isPercent) {
+        if (pctBtn) pctBtn.className = 'btn-press px-2 py-0.5 text-[10px] font-bold rounded bg-lotus-accent text-white';
+        if (fixBtn) fixBtn.className = 'btn-press px-2 py-0.5 text-[10px] font-medium text-slate-400 rounded';
         if (suffix) suffix.textContent = '%';
     } else {
-        if (fixBtn) fixBtn.className = 'px-2 py-0.5 rounded-md bg-lotus-accent text-white font-medium shadow-sm';
-        if (pctBtn) pctBtn.className = 'px-2 py-0.5 rounded-md text-slate-500 dark:text-slate-400 font-medium';
+        if (fixBtn) fixBtn.className = 'btn-press px-2 py-0.5 text-[10px] font-bold rounded bg-lotus-accent text-white';
+        if (pctBtn) pctBtn.className = 'btn-press px-2 py-0.5 text-[10px] font-medium text-slate-400 rounded';
         if (suffix) suffix.textContent = 'R$';
     }
     updateKitPreview();
@@ -302,8 +303,8 @@ function setKitComissaoType(type) {
 
 function saveKit() {
     const nome = document.getElementById('kit-nome')?.value.trim();
-    const preco = Math.max(0, Number(document.getElementById('kit-preco')?.value) || 0);
-    const comissao = Math.max(0, Number(document.getElementById('kit-comissao')?.value) || 0);
+    const preco = Math.max(0, Number(document.getElementById('kit-preco')?.value || document.getElementById('kit-preco-venda')?.value) || 0);
+    const comissao = Math.max(0, Number(document.getElementById('kit-comissao')?.value || document.getElementById('kit-comissao-val')?.value) || 0);
     const custoExtra = Math.max(0, Number(document.getElementById('kit-custo-extra')?.value) || 0);
 
     if (!nome) {
@@ -353,4 +354,24 @@ function saveKit() {
     renderKitsCards();
     if (typeof renderBatchPlanner === 'function') renderBatchPlanner();
 }
+
+function duplicateKit(kitId) {
+    const orig = appState.kits.find(k => k.id === kitId);
+    if (!orig) return;
+    const copy = {
+        ...JSON.parse(JSON.stringify(orig)),
+        id: generateId('kit'),
+        nome: `${orig.nome} (Variação)`,
+        estoque_pronto: 0
+    };
+    appState.kits.unshift(copy);
+    saveState(true);
+    renderKitsCards();
+    if (typeof renderBatchPlanner === 'function') renderBatchPlanner();
+    showToast(`Kit "${orig.nome}" duplicado com sucesso!`, 'success');
+}
+
+function addInsumoToCurrentKit() { return addInsumoToDraftKit(); }
+function calculateKitBuilderPreview() { return updateKitPreview(); }
+function suggestKitPriceForMargin(targetMarginPct) { return suggestPriceForKit(targetMarginPct); }
 

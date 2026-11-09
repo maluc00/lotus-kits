@@ -73,6 +73,13 @@ function renderKitsCards() {
                                 </div>
                             </div>
 
+                            ${cap.bottleneckItem ? `
+                                <div class="px-2.5 py-1 rounded-lg ${cap.maxKits > 0 ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20' : 'bg-rose-500/10 text-rose-500 border border-rose-500/20'} text-[11px] font-medium flex items-center justify-between">
+                                    <span class="truncate">⚠️ Gargalo: <strong>${escapeHtml(cap.bottleneckItem.nome || cap.bottleneckItem)}</strong></span>
+                                    <span class="shrink-0 text-[10px] ml-1 opacity-80">${cap.bottleneckItem.estoque !== undefined ? `${formatQty(cap.bottleneckItem.estoque, cap.bottleneckItem.unidade)} ${cap.bottleneckItem.unidade}` : ''}</span>
+                                </div>
+                            ` : ''}
+
                             <div class="flex items-center justify-between text-xs pt-0.5">
                                 <span class="text-slate-400">Markup: <strong>${m.markupMult.toFixed(2)}x</strong></span>
                                 <div class="flex items-center gap-1.5">
@@ -116,13 +123,21 @@ function renderKitsCards() {
                             </div>
                         </div>
 
-                        <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-1.5">
-                            <button type="button" onclick="openKitBuilderModal('${kit.id}')" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-600 dark:text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition">
-                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i> Editar
+                        <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1.5">
+                            <button type="button" onclick="addKitToBatchPlanner('${kit.id}')" class="btn-press py-1.5 px-3 rounded-xl bg-lotus-soft border text-lotus-accent hover:bg-lotus-accent hover:text-white text-xs font-semibold flex items-center gap-1.5 transition" title="Adicionar este kit ao Planejador de Lotes">
+                                <i data-lucide="clipboard-plus" class="w-3.5 h-3.5"></i> + Lote
                             </button>
-                            <button type="button" onclick="deleteKit('${kit.id}')" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-500/10 text-rose-500 text-xs font-semibold transition" title="Excluir Kit">
-                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                            </button>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="duplicateKit('${kit.id}')" class="btn-press p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-600 dark:text-slate-300 text-xs font-semibold flex items-center gap-1 transition" title="Duplicar Kit (Criar Variação)" aria-label="Duplicar Kit">
+                                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <button type="button" onclick="openKitBuilderModal('${kit.id}')" class="btn-press p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-600 dark:text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition" aria-label="Editar Kit">
+                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i> Editar
+                                </button>
+                                <button type="button" onclick="deleteKit('${kit.id}')" class="btn-press p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-500/10 text-rose-500 text-xs font-semibold transition" title="Excluir Kit" aria-label="Excluir Kit">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
                         </div>
                     </div>
                 `;
@@ -155,4 +170,26 @@ function deleteKit(id) {
             return true;
         }
     );
+}
+
+/**
+ * Ponte de Fluxo: Envia o Kit selecionado diretamente para o Planejador de Lotes
+ */
+function addKitToBatchPlanner(kitId) {
+    const kit = appState.kits.find(k => k.id === kitId);
+    if (!kit) return;
+
+    if (typeof getBatchState === 'function') {
+        const lote = getBatchState();
+        lote.quantidades_kits = lote.quantidades_kits || {};
+        const current = parseInt(lote.quantidades_kits[kitId], 10) || 0;
+        lote.quantidades_kits[kitId] = current + 1;
+        saveState(false);
+    }
+
+    switchTab('lotes');
+    if (typeof renderBatchPlanner === 'function') {
+        renderBatchPlanner();
+    }
+    showToast(`"${kit.nome}" adicionado ao Lote (+1 un).`, 'success');
 }

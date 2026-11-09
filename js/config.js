@@ -6,10 +6,10 @@
  */
 
 function loadConfigForm() {
-    const elImp = document.getElementById('cfg-imposto');
-    const elCrit = document.getElementById('cfg-faixa-critica');
+    const elImp = document.getElementById('cfg-imposto') || document.getElementById('config-tax-input');
+    const elCrit = document.getElementById('cfg-faixa-critica') || document.getElementById('config-margin-crit-input');
     const elAten = document.getElementById('cfg-faixa-atencao');
-    const elIdeal = document.getElementById('cfg-faixa-ideal');
+    const elIdeal = document.getElementById('cfg-faixa-ideal') || document.getElementById('config-margin-ideal-input');
 
     if (elImp) elImp.value = appState.config.aliquota_imposto;
     if (elCrit) elCrit.value = appState.config.faixas_margem.critica;
@@ -23,7 +23,7 @@ function loadConfigForm() {
 }
 
 function renderDatabaseDiagnostics() {
-    const diagEl = document.getElementById('config-db-diagnostics');
+    const diagEl = document.getElementById('config-db-diagnostics') || document.getElementById('config-counters-container');
     if (!diagEl) return;
 
     const totalItens = appState.itens.length;
@@ -40,42 +40,41 @@ function renderDatabaseDiagnostics() {
         const dateFormatted = lastExportDate.toLocaleDateString('pt-BR');
 
         if (diffDays >= 7) {
-            backupStatusHtml = `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-500 border border-amber-500/30 animate-pulse">⚠️ Backup há ${diffDays} dias (${dateFormatted})</span>`;
+            backupStatusHtml = `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-500 border border-amber-500/30 whitespace-nowrap shrink-0 animate-pulse">⚠️ Backup há ${diffDays} dias (${dateFormatted})</span>`;
         } else {
-            backupStatusHtml = `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-500">✅ Backup em dia (${dateFormatted})</span>`;
+            backupStatusHtml = `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-500 whitespace-nowrap shrink-0">✅ Backup em dia (${dateFormatted})</span>`;
         }
     } else {
-        backupStatusHtml = `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-500 border border-rose-500/30">⚠️ Nenhum backup exportado ainda</span>`;
+        backupStatusHtml = `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-500 border border-rose-500/30 whitespace-nowrap shrink-0">⚠️ Nenhum backup exportado ainda</span>`;
     }
 
     diagEl.innerHTML = `
-        <div class="space-y-3">
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 text-xs">
-                <div>
-                    <span class="text-[10px] uppercase text-slate-400 block font-semibold">Insumos</span>
-                    <strong class="text-sm font-bold text-slate-800 dark:text-slate-100">${totalItens}</strong>
-                </div>
-                <div>
-                    <span class="text-[10px] uppercase text-slate-400 block font-semibold">Kits Ficha BOM</span>
-                    <strong class="text-sm font-bold text-slate-800 dark:text-slate-100">${totalKits}</strong>
-                </div>
-                <div>
-                    <span class="text-[10px] uppercase text-slate-400 block font-semibold">Compras (Entradas)</span>
-                    <strong class="text-sm font-bold text-emerald-500">${totalCompras}</strong>
-                </div>
-                <div>
-                    <span class="text-[10px] uppercase text-slate-400 block font-semibold">Saídas & Baixas</span>
-                    <strong class="text-sm font-bold text-rose-500">${totalBaixas}</strong>
-                </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center w-full">
+            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
+                <span class="text-[10px] uppercase text-slate-400 block font-semibold">Insumos</span>
+                <strong class="text-base font-bold text-slate-800 dark:text-slate-100">${totalItens}</strong>
             </div>
+            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
+                <span class="text-[10px] uppercase text-slate-400 block font-semibold">Kits Ficha BOM</span>
+                <strong class="text-base font-bold text-slate-800 dark:text-slate-100">${totalKits}</strong>
+            </div>
+            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
+                <span class="text-[10px] uppercase text-slate-400 block font-semibold">Compras (Entradas)</span>
+                <strong class="text-base font-bold text-emerald-500">${totalCompras}</strong>
+            </div>
+            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
+                <span class="text-[10px] uppercase text-slate-400 block font-semibold">Saídas & Baixas</span>
+                <strong class="text-base font-bold text-rose-500">${totalBaixas}</strong>
+            </div>
+        </div>
 
-            <div class="flex flex-col sm:flex-row items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/30 border border-slate-200/70 dark:border-slate-800 text-xs">
-                <div>
-                    <span class="text-slate-400">Capital Imobilizado em Estoque:</span>
-                    <strong class="text-lotus-accent font-bold ml-1">${formatCurrency(capitalEstoque)}</strong>
-                </div>
-                <div>${backupStatusHtml}</div>
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/30 border border-slate-200/70 dark:border-slate-800 text-xs w-full">
+            <div class="flex items-center gap-2">
+                <i data-lucide="vault" class="w-4 h-4 text-lotus-accent shrink-0"></i>
+                <span class="text-slate-400">Capital Imobilizado em Estoque:</span>
+                <strong class="text-lotus-accent font-bold ml-1">${formatCurrency(capitalEstoque)}</strong>
             </div>
+            <div>${backupStatusHtml}</div>
         </div>
     `;
 }
@@ -83,10 +82,11 @@ function renderDatabaseDiagnostics() {
 function saveConfigParams(e) {
     if (e && e.preventDefault) e.preventDefault();
 
-    const imp = Math.max(0, Number(document.getElementById('cfg-imposto')?.value) || 0);
-    const critica = Math.max(0, Number(document.getElementById('cfg-faixa-critica')?.value) || 0);
-    const atencao = Math.max(0, Number(document.getElementById('cfg-faixa-atencao')?.value) || 0);
-    const ideal = Math.max(0, Number(document.getElementById('cfg-faixa-ideal')?.value) || 0);
+    const imp = Math.max(0, Number(document.getElementById('cfg-imposto')?.value || document.getElementById('config-tax-input')?.value) || 0);
+    const critica = Math.max(0, Number(document.getElementById('cfg-faixa-critica')?.value || document.getElementById('config-margin-crit-input')?.value) || 0);
+    const atencaoEl = document.getElementById('cfg-faixa-atencao');
+    const ideal = Math.max(0, Number(document.getElementById('cfg-faixa-ideal')?.value || document.getElementById('config-margin-ideal-input')?.value) || 0);
+    const atencao = atencaoEl ? Math.max(0, Number(atencaoEl.value) || 0) : Math.round((critica + ideal) / 2);
 
     if (!(critica < atencao && atencao < ideal)) {
         showToast('As faixas de margem devem ser crescentes: Crítica < Meta Ideal < Excelente.', 'error');
@@ -241,7 +241,7 @@ function loadSampleDataPrompt() {
  * Consulta os Releases do GitHub (maluc00/lotus-kits) e oferece download do APK
  * ============================================================================
  */
-const LOTUS_CURRENT_VERSION = '1.0.1';
+const LOTUS_CURRENT_VERSION = '1.1.0';
 const GITHUB_RELEASES_API = 'https://api.github.com/repos/maluc00/lotus-kits/releases/latest';
 
 function parseSemVer(v) {
@@ -326,3 +326,8 @@ async function checkForAppUpdates(isManual = false) {
         }
     }
 }
+
+function exportLotusBackupJSON() { return exportBackupJson(); }
+function saveConfigParameters(e) { return saveConfigParams(e); }
+function importLotusBackupJSON(e) { return importBackupJson(e); }
+function resetDatabaseToDemo() { return loadSampleDataPrompt(); }

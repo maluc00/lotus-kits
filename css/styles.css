@@ -56,9 +56,31 @@ body {
     color: var(--lotus-accent) !important;
     border-color: var(--lotus-accent-border) !important;
 }
-.focus-lotus:focus {
+.focus-lotus:focus,
+.focus-lotus:focus-visible {
     border-color: var(--lotus-accent) !important;
     box-shadow: 0 0 0 2px var(--lotus-accent-soft) !important;
+    outline: 2px solid var(--lotus-accent) !important;
+    outline-offset: 1px !important;
+}
+
+/* Micro-feedback de pressão tátil (Sensação Nativa Mobile / Desktop) */
+.btn-press {
+    touch-action: manipulation;
+    transition: transform 0.12s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.15s ease, opacity 0.15s ease;
+}
+.btn-press:active {
+    transform: scale(0.97);
+}
+
+/* Acessibilidade: Respeito a Movimento Reduzido (WCAG 2.2 / UI/UX Pro Max) */
+@media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
 }
 
 /* Scrollbar elegante */
@@ -112,11 +134,10 @@ input[type="number"] {
     animation: modalPop 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Safe area mobile */
-@supports (padding-bottom: env(safe-area-inset-bottom)) {
-    .mobile-bottom-nav {
-        padding-bottom: calc(0.375rem + env(safe-area-inset-bottom));
-    }
+/* Safe area mobile adaptativa & Ergonomia de Toque */
+.mobile-bottom-nav {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+    min-height: calc(3.85rem + env(safe-area-inset-bottom, 0px));
 }
 
 /* ==========================================================================

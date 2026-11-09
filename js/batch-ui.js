@@ -10,8 +10,8 @@ var batchOnlySelected = false;
 
 function setBatchSelectorMode(mode) {
     batchSelectorMode = mode;
-    const btnKits = document.getElementById('btn-batch-sel-kits');
-    const btnItens = document.getElementById('btn-batch-sel-itens');
+    const btnKits = document.getElementById('btn-batch-sel-kits') || document.getElementById('btn-batch-mode-kits');
+    const btnItens = document.getElementById('btn-batch-sel-itens') || document.getElementById('btn-batch-mode-avulsos');
     if (mode === 'kits') {
         if (btnKits) btnKits.className = 'px-3 py-1 rounded-lg text-xs font-semibold transition bg-lotus-accent text-white shadow-sm';
         if (btnItens) btnItens.className = 'px-3 py-1 rounded-lg text-xs font-semibold transition text-slate-500 dark:text-slate-400';
@@ -22,13 +22,25 @@ function setBatchSelectorMode(mode) {
     renderBatchItemsSelector();
 }
 
+function setBatchItemsViewMode(mode) {
+    return setBatchSelectorMode(mode);
+}
+
 function setBatchSearch(val) {
     batchSearchTerm = typeof normalizeSearch === 'function' ? normalizeSearch(val || '') : (val || '').toLowerCase();
     renderBatchItemsSelector();
 }
 
-function toggleBatchOnlySelected() {
-    batchOnlySelected = !batchOnlySelected;
+function handleBatchSearch(val) {
+    return setBatchSearch(val);
+}
+
+function toggleBatchOnlySelected(explicitVal) {
+    if (typeof explicitVal === 'boolean') {
+        batchOnlySelected = explicitVal;
+    } else {
+        batchOnlySelected = !batchOnlySelected;
+    }
     const btn = document.getElementById('btn-batch-only-selected');
     if (btn) {
         btn.className = `px-2.5 py-1 rounded-lg text-xs font-semibold transition ${batchOnlySelected ? 'bg-lotus-accent text-white shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`;
@@ -47,6 +59,7 @@ function onBatchKitQtyInput(kitId, rawVal) {
 }
 
 function stepBatchKitQty(kitId, delta) {
+    if (typeof triggerHaptic === 'function') triggerHaptic(12);
     const lote = getBatchState();
     const current = parseInt(lote.quantidades_kits[kitId], 10) || 0;
     const next = Math.max(0, current + delta);
@@ -87,6 +100,7 @@ function onBatchItemQtyInput(itemId, rawVal) {
 }
 
 function stepBatchItemQty(itemId, delta) {
+    if (typeof triggerHaptic === 'function') triggerHaptic(12);
     const lote = getBatchState();
     const current = Number(lote.quantidades_itens[itemId]) || 0;
     const next = Math.max(0, Number((current + delta).toFixed(2)));
@@ -175,6 +189,31 @@ function updateBatchOutputsChirurgical() {
         kpiBadge.innerHTML = '';
     }
 
+    const banner = document.getElementById('lote-viability-banner');
+    if (banner) {
+        if (batch.totalPecas === 0) {
+            banner.className = 'hidden';
+            banner.innerHTML = '';
+        } else if (batch.totalItensFaltantes === 0) {
+            banner.className = 'p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-semibold flex items-center justify-between gap-3 animate-fade-in';
+            banner.innerHTML = `
+                <div class="flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 shrink-0 text-emerald-500"></i><span><strong>Lote 100% Viável para Montagem:</strong> Todos os insumos necessários estão disponíveis no estoque físico.</span></div>
+                <button type="button" onclick="darBaixaEstoqueLote()" class="btn-press px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shrink-0 shadow-sm transition">Baixar Lote Agora</button>
+            `;
+            if (window.lucide) window.lucide.createIcons();
+        } else {
+            banner.className = 'p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-500 text-xs font-semibold flex items-center justify-between gap-3 animate-fade-in';
+            banner.innerHTML = `
+                <div class="flex items-center gap-2"><i data-lucide="alert-circle" class="w-4 h-4 shrink-0 text-rose-500"></i><span><strong>Atenção:</strong> ${batch.totalItensFaltantes} insumo(s) em falta. Reposição estimada: <strong>${formatCurrency(batch.totalCustoAComprar)}</strong>.</span></div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" onclick="dispatchBatchWhatsApp()" class="btn-press px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1 shadow-sm transition"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i> WhatsApp</button>
+                    <button type="button" onclick="reporEstoqueFaltantesLote()" class="btn-press px-3 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs shadow-sm transition">Repor Faltantes</button>
+                </div>
+            `;
+            if (window.lucide) window.lucide.createIcons();
+        }
+    }
+
     renderPickingListDom(batch);
 }
 
@@ -184,7 +223,7 @@ function renderBatchPlanner() {
 }
 
 function renderBatchItemsSelector() {
-    const container = document.getElementById('lote-items-selector-container');
+    const container = document.getElementById('lote-items-selector-container') || document.getElementById('batch-selection-container');
     if (!container) return;
 
     const lote = getBatchState();
@@ -234,9 +273,9 @@ function renderBatchItemsSelector() {
                             <span data-kit-subtotal="${kit.id}" class="text-xs font-bold text-lotus-accent">${qtd > 0 ? formatCurrency(m.pv * qtd) : 'R$ 0,00'}</span>
                         </div>
                         <div class="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5 shadow-sm">
-                            <button type="button" onclick="stepBatchKitQty('${kit.id}', -1)" class="w-7 h-7 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-sm transition flex items-center justify-center">-</button>
-                            <input type="number" min="0" step="1" value="${qtd}" data-batch-kit-input="${kit.id}" onfocus="this.select()" oninput="onBatchKitQtyInput('${kit.id}', this.value)" class="w-12 text-center text-xs font-bold bg-transparent focus:outline-none">
-                            <button type="button" onclick="stepBatchKitQty('${kit.id}', 1)" class="w-7 h-7 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-sm transition flex items-center justify-center">+</button>
+                            <button type="button" onclick="stepBatchKitQty('${kit.id}', -1)" class="btn-press w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-sm transition flex items-center justify-center" aria-label="Diminuir quantidade de ${escapeHtml(kit.nome)}">-</button>
+                            <input type="number" min="0" step="1" value="${qtd}" data-batch-kit-input="${kit.id}" onfocus="this.select()" oninput="onBatchKitQtyInput('${kit.id}', this.value)" class="w-12 text-center text-xs font-bold bg-transparent focus-lotus" aria-label="Quantidade de ${escapeHtml(kit.nome)}">
+                            <button type="button" onclick="stepBatchKitQty('${kit.id}', 1)" class="btn-press w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-sm transition flex items-center justify-center" aria-label="Aumentar quantidade de ${escapeHtml(kit.nome)}">+</button>
                         </div>
                     </div>
                 </div>
@@ -285,9 +324,9 @@ function renderBatchItemsSelector() {
                             <span data-item-subtotal="${item.id}" class="text-xs font-bold text-lotus-accent">${qtd > 0 ? formatCurrency(custo * qtd) : 'R$ 0,00'}</span>
                         </div>
                         <div class="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5 shadow-sm">
-                            <button type="button" onclick="stepBatchItemQty('${item.id}', -1)" class="w-7 h-7 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-sm transition flex items-center justify-center">-</button>
-                            <input type="number" min="0" step="1" value="${qtd > 0 ? formatQty(qtd) : 0}" data-batch-item-input="${item.id}" onfocus="this.select()" oninput="onBatchItemQtyInput('${item.id}', this.value)" class="w-12 text-center text-xs font-bold bg-transparent focus:outline-none">
-                            <button type="button" onclick="stepBatchItemQty('${item.id}', 1)" class="w-7 h-7 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-sm transition flex items-center justify-center">+</button>
+                            <button type="button" onclick="stepBatchItemQty('${item.id}', -1)" class="btn-press w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-sm transition flex items-center justify-center" aria-label="Diminuir quantidade de ${escapeHtml(item.nome)}">-</button>
+                            <input type="number" min="0" step="1" value="${qtd > 0 ? formatQty(qtd) : 0}" data-batch-item-input="${item.id}" onfocus="this.select()" oninput="onBatchItemQtyInput('${item.id}', this.value)" class="w-12 text-center text-xs font-bold bg-transparent focus-lotus" aria-label="Quantidade de ${escapeHtml(item.nome)}">
+                            <button type="button" onclick="stepBatchItemQty('${item.id}', 1)" class="btn-press w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-sm transition flex items-center justify-center" aria-label="Aumentar quantidade de ${escapeHtml(item.nome)}">+</button>
                         </div>
                     </div>
                 </div>
@@ -299,7 +338,7 @@ function renderBatchItemsSelector() {
 }
 
 function renderPickingListDom(batch) {
-    const container = document.getElementById('lote-picking-container');
+    const container = document.getElementById('lote-picking-container') || document.getElementById('batch-picking-table-body')?.parentElement?.parentElement || document.getElementById('batch-picking-table-body');
     if (!container) return;
 
     const lote = getBatchState();

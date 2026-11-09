@@ -33,7 +33,12 @@ function getKitProductionCapacity(kit) {
 
         if (possible < minPossible) {
             minPossible = possible;
-            bottleneck = snap.nome_snapshot;
+            bottleneck = {
+                nome: snap.nome_snapshot || catItem?.nome || 'Insumo',
+                estoque: estDisp,
+                consumo: qtdReq,
+                unidade: snap.unidade || catItem?.unidade || 'un'
+            };
         }
     });
 

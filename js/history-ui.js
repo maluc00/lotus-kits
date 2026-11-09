@@ -6,6 +6,12 @@
  */
 
 var draftCompraItens = []; // [{ item_id, quantidade, custo_unitario }]
+var historySearchTerm = '';
+
+function handleHistorySearch(val) {
+    historySearchTerm = typeof normalizeSearch === 'function' ? normalizeSearch(val || '') : (val || '').toLowerCase().trim();
+    renderHistoryView();
+}
 
 function setHistoryTab(tab) {
     historyActiveTab = tab;
@@ -35,21 +41,34 @@ function renderHistoryView() {
 }
 
 function renderComprasHistory(container) {
-    const compras = appState.historico_compras || [];
+    const norm = typeof normalizeSearch === 'function' ? normalizeSearch : (s => (s || '').toLowerCase().trim());
+    let compras = appState.historico_compras || [];
+    if (historySearchTerm) {
+        compras = compras.filter(c => {
+            if (norm(c.fornecedor || '').includes(historySearchTerm)) return true;
+            return (c.itens || []).some(i => norm(i.nome || '').includes(historySearchTerm));
+        });
+    }
+
     if (compras.length === 0) {
         container.innerHTML = `
             <div class="text-center py-16 px-4 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
                 <div class="w-14 h-14 rounded-2xl bg-lotus-soft border flex items-center justify-center mx-auto mb-3"><i data-lucide="shopping-bag" class="w-7 h-7"></i></div>
-                <h4 class="font-bold text-base">Nenhuma compra registrada</h4>
-                <p class="text-xs text-slate-400 max-w-sm mx-auto mt-1 mb-5">Lance compras de insumos para alimentar o estoque físico e registrar os custos pagos.</p>
-                <button type="button" onclick="openNovaCompraModal()" class="px-5 py-2.5 rounded-xl bg-lotus-accent text-white text-xs font-semibold shadow-sm inline-flex items-center gap-2">
-                    <i data-lucide="plus" class="w-4 h-4"></i> Registrar Primeira Compra
-                </button>
+                <h4 class="font-bold text-base">${historySearchTerm ? 'Nenhuma compra encontrada' : 'Nenhuma compra registrada'}</h4>
+                <p class="text-xs text-slate-400 max-w-sm mx-auto mt-1 mb-5">${historySearchTerm ? 'Tente buscar por outro termo ou limpe o campo de busca.' : 'Lance compras de insumos para alimentar o estoque físico e registrar os custos pagos.'}</p>
+                ${!historySearchTerm ? `
+                    <button type="button" onclick="openNovaCompraModal()" class="btn-press px-5 py-2.5 rounded-xl bg-lotus-accent text-white text-xs font-semibold shadow-sm inline-flex items-center gap-2">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Registrar Primeira Compra
+                    </button>
+                ` : ''}
             </div>`;
         return;
     }
 
-    container.innerHTML = `<div class="space-y-3">` + compras.map(c => {
+    const totalInvestido = compras.filter(c => !c.estornado).reduce((acc, c) => acc + (Number(c.valor_total) || 0), 0);
+    const summaryHtml = `<div class="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-xs flex justify-between items-center mb-3"><span class="text-slate-500 dark:text-slate-400 font-medium">Investimento em Compras Ativas:</span><strong class="text-emerald-500 text-sm font-bold">${formatCurrency(totalInvestido)}</strong></div>`;
+
+    container.innerHTML = summaryHtml + `<div class="space-y-3">` + compras.map(c => {
         const dateStr = new Date(c.data).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
         const itemsHtml = (c.itens || []).map(i => `
             <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/40 text-xs flex justify-between items-center">
@@ -69,18 +88,30 @@ function renderComprasHistory(container) {
 }
 
 function renderBaixasHistory(container) {
-    const baixas = appState.historico_baixas || [];
+    const norm = typeof normalizeSearch === 'function' ? normalizeSearch : (s => (s || '').toLowerCase().trim());
+    let baixas = appState.historico_baixas || [];
+    if (historySearchTerm) {
+        baixas = baixas.filter(b => {
+            if (norm(b.descricao || '').includes(historySearchTerm)) return true;
+            if (norm(b.motivo || '').includes(historySearchTerm)) return true;
+            return (b.itens || []).some(i => norm(i.nome || '').includes(historySearchTerm));
+        });
+    }
+
     if (baixas.length === 0) {
         container.innerHTML = `
             <div class="text-center py-16 px-4 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
                 <div class="w-14 h-14 rounded-2xl bg-lotus-soft border flex items-center justify-center mx-auto mb-3"><i data-lucide="arrow-down-circle" class="w-7 h-7"></i></div>
-                <h4 class="font-bold text-base">Nenhuma saída ou baixa registrada</h4>
-                <p class="text-xs text-slate-400 max-w-sm mx-auto mt-1">Baixas avulsas de matérias-primas, vendas de kits prontos e lotes produzidos aparecerão aqui.</p>
+                <h4 class="font-bold text-base">${historySearchTerm ? 'Nenhuma movimentação encontrada' : 'Nenhuma saída ou baixa registrada'}</h4>
+                <p class="text-xs text-slate-400 max-w-sm mx-auto mt-1">${historySearchTerm ? 'Tente buscar por outro termo ou limpe o campo de busca.' : 'Baixas avulsas de matérias-primas, vendas de kits prontos e lotes produzidos aparecerão aqui.'}</p>
             </div>`;
         return;
     }
 
-    container.innerHTML = `<div class="space-y-3">` + baixas.map(b => {
+    const ativas = baixas.filter(b => !b.estornado).length;
+    const summaryHtml = `<div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 text-xs flex justify-between items-center mb-3"><span class="text-slate-500 dark:text-slate-400 font-medium">Saídas e Montagens Ativas:</span><strong class="text-lotus-accent text-sm font-bold">${ativas} registro(s)</strong></div>`;
+
+    container.innerHTML = summaryHtml + `<div class="space-y-3">` + baixas.map(b => {
         const dateStr = new Date(b.data).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
         const isEstornado = Boolean(b.estornado);
         let badgeClass = 'bg-rose-500/10 text-rose-500';

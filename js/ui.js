@@ -40,11 +40,11 @@ function switchTab(tabId) {
 
     // Botões da Barra Inferior Mobile
     document.querySelectorAll('.nav-btn-mob').forEach(btn => {
-        btn.className = 'nav-btn-mob flex flex-col items-center justify-center py-1.5 px-3 rounded-xl text-[11px] font-medium transition-all text-slate-500 dark:text-slate-400';
+        btn.className = 'nav-btn-mob flex flex-col items-center justify-center min-h-[44px] px-2 py-1 gap-0.5 text-[11px] font-medium transition-all text-slate-500 dark:text-slate-400 btn-press';
     });
     const activeMob = document.getElementById(`nav-mob-${tabId}`);
     if (activeMob) {
-        activeMob.className = 'nav-btn-mob flex flex-col items-center justify-center py-1.5 px-3 rounded-xl text-[11px] font-bold transition-all text-lotus-accent bg-lotus-soft border';
+        activeMob.className = 'nav-btn-mob flex flex-col items-center justify-center min-h-[44px] px-2 py-1 gap-0.5 text-[11px] font-bold transition-all text-lotus-accent bg-lotus-soft border btn-press';
     }
 
     const subTitle = document.getElementById('mobile-header-subtitle');
@@ -151,11 +151,37 @@ function refreshAllViews() {
 }
 
 /**
+ * Emite micro-vibração sensorial (Haptic Feedback) em dispositivos móveis
+ */
+function triggerHaptic(pattern = 15) {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try { navigator.vibrate(pattern); } catch (e) {}
+    }
+}
+
+/**
  * Sistema de Notificações Toast
  */
 function showToast(message, type = 'success') {
-    const container = document.getElementById('toast-container');
-    if (!container) return;
+    triggerHaptic(type === 'error' ? [30, 40, 30] : 15);
+
+    let container = document.getElementById('toast-container');
+    if (!container) {
+        const singleToast = document.getElementById('toast');
+        if (singleToast) {
+            const msgEl = document.getElementById('toast-message');
+            if (msgEl) msgEl.textContent = message;
+            singleToast.classList.remove('hidden');
+            singleToast.classList.add('flex');
+            clearTimeout(window.__lotusToastTimer);
+            window.__lotusToastTimer = setTimeout(() => {
+                singleToast.classList.add('hidden');
+                singleToast.classList.remove('flex');
+            }, 3200);
+            return;
+        }
+        return;
+    }
 
     const toast = document.createElement('div');
     const colors = {

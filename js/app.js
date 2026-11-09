@@ -25,11 +25,42 @@ window.addEventListener('DOMContentLoaded', () => {
     // 5. Abre a aba inicial (Calculadora de Bancada)
     switchTab('calc');
 
-    // 6. Tecla Escape fecha qualquer modal aberto (Prompt, Sensibilidade ou Confirmação)
+    // 6. Atalhos de Teclado Globais (Desktop Power User)
     window.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
             if (typeof closeAnyOpenModal === 'function') {
                 closeAnyOpenModal();
+            }
+            return;
+        }
+
+        // Ctrl/Cmd + 1..6: Troca de Abas
+        if ((e.ctrlKey || e.metaKey) && e.key >= '1' && e.key <= '6') {
+            const tabs = ['calc', 'itens', 'kits', 'lotes', 'historico', 'config'];
+            const targetTab = tabs[parseInt(e.key, 10) - 1];
+            if (targetTab && typeof switchTab === 'function') {
+                e.preventDefault();
+                switchTab(targetTab);
+            }
+            return;
+        }
+
+        // Ctrl/Cmd + K ou F: Foca na busca da aba ativa
+        if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K' || e.key === 'f' || e.key === 'F')) {
+            const searchMap = {
+                itens: 'catalog-search',
+                kits: 'filter-kit-search',
+                lotes: 'batch-search-input',
+                historico: 'history-search-input'
+            };
+            const activeInputId = searchMap[typeof activeTab !== 'undefined' ? activeTab : ''];
+            if (activeInputId) {
+                const inputEl = document.getElementById(activeInputId);
+                if (inputEl) {
+                    e.preventDefault();
+                    inputEl.focus();
+                    if (inputEl.select) inputEl.select();
+                }
             }
         }
     });

@@ -96,7 +96,38 @@ function setCatalogSearch(val) {
 function setCatalogCategory(val) {
     catalogFilterState.category = String(val || 'Todas');
     catalogFilterState.currentPage = 1;
+    if (typeof syncCriticalStockButtonUI === 'function') syncCriticalStockButtonUI();
     if (typeof renderItensList === 'function') renderItensList();
+}
+
+function toggleCatalogCriticalStockFilter() {
+    if (catalogFilterState.category === 'ESTOQUE_BAIXO') {
+        catalogFilterState.category = 'Todas';
+    } else {
+        catalogFilterState.category = 'ESTOQUE_BAIXO';
+    }
+    const catSelect = document.getElementById('catalog-category-filter');
+    if (catSelect && catalogFilterState.category !== 'ESTOQUE_BAIXO') {
+        catSelect.value = catalogFilterState.category;
+    }
+    syncCriticalStockButtonUI();
+    setCatalogPage(1);
+}
+
+function syncCriticalStockButtonUI() {
+    const btn = document.getElementById('btn-toggle-critical-stock');
+    const label = document.getElementById('label-critical-stock-count');
+    const lowCount = appState.itens.filter(i => Number(i.estoque_atual ?? 0) <= Number(i.estoque_minimo ?? 5)).length;
+    if (label) {
+        label.textContent = `Crítico (${lowCount})`;
+    }
+    if (btn) {
+        if (catalogFilterState.category === 'ESTOQUE_BAIXO') {
+            btn.className = 'btn-press px-3 py-2 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/50 text-xs font-bold flex items-center gap-1.5 shadow-sm transition';
+        } else {
+            btn.className = `btn-press px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold flex items-center gap-1.5 transition ${lowCount > 0 ? 'text-amber-500 hover:border-amber-500/50' : 'text-slate-400 opacity-60'}`;
+        }
+    }
 }
 
 function setCatalogSort(val) {
@@ -119,6 +150,7 @@ function setCatalogPage(page) {
  * Ajuste rápido de estoque (- / +) direto na linha da tabela
  */
 function quickStepItemStock(id, delta) {
+    if (typeof triggerHaptic === 'function') triggerHaptic(12);
     const item = appState.itens.find(i => i.id === id);
     if (!item) return;
     const current = Number(item.estoque_atual) || 0;
@@ -184,4 +216,10 @@ function exportItensCSV() {
     URL.revokeObjectURL(url);
     showToast('Planilha de insumos exportada (.CSV)!', 'success');
 }
+
+function exportCatalogCSV() { return exportItensCSV(); }
+function handleCatalogSearch(val) { return setCatalogSearch(val); }
+function handleCategoryFilter(val) { return setCatalogCategory(val); }
+function handleCatalogSort(val) { return setCatalogSort(val); }
+function handlePageSizeChange(val) { return setCatalogPageSize(val); }
 

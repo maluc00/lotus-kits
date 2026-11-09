@@ -22,6 +22,9 @@ function renderItensList() {
     if (countDisplay) {
         countDisplay.textContent = `${appState.itens.length} insumo(s)`;
     }
+    if (typeof syncCriticalStockButtonUI === 'function') {
+        syncCriticalStockButtonUI();
+    }
 
     if (appState.itens.length === 0) {
         container.innerHTML = `
@@ -92,12 +95,12 @@ function renderItensList() {
                                     <td class="py-3.5 px-3">${getCategoryBadge(item.categoria)}</td>
                                     <td class="py-3.5 px-3 text-center">
                                         <div class="inline-flex items-center gap-1.5">
-                                            <button type="button" onclick="quickStepItemStock('${item.id}', -1)" class="w-6 h-6 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs transition flex items-center justify-center" title="Reduzir 1">-</button>
+                                            <button type="button" onclick="quickStepItemStock('${item.id}', -1)" class="btn-press w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs transition flex items-center justify-center" title="Reduzir 1" aria-label="Reduzir 1 unidade do estoque de ${escapeHtml(item.nome)}">-</button>
                                             <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 ${isLowStock ? 'bg-amber-500/15 text-amber-500 dark:text-amber-400 border border-amber-500/30' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}" title="Mínimo de Alerta: ${estMin} ${unit}">
                                                 ${isLowStock ? '<span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse shrink-0"></span>' : ''}
                                                 ${formatQty(estAtual, unit)} ${escapeHtml(unit)}
                                             </span>
-                                            <button type="button" onclick="quickStepItemStock('${item.id}', 1)" class="w-6 h-6 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs transition flex items-center justify-center" title="Adicionar 1">+</button>
+                                            <button type="button" onclick="quickStepItemStock('${item.id}', 1)" class="btn-press w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs transition flex items-center justify-center" title="Adicionar 1" aria-label="Adicionar 1 unidade ao estoque de ${escapeHtml(item.nome)}">+</button>
                                         </div>
                                     </td>
                                     <td class="py-3.5 px-3 text-center whitespace-nowrap">
@@ -111,16 +114,16 @@ function renderItensList() {
                                     </td>
                                     <td class="py-3.5 px-4 text-right whitespace-nowrap">
                                         <div class="inline-flex items-center gap-1">
-                                            <button type="button" onclick="openBaixaInsumoModal('${item.id}')" class="p-1.5 rounded-lg hover:bg-amber-500/10 text-amber-500 dark:text-amber-400 transition" title="Registrar Saída / Baixa Avulsa">
+                                            <button type="button" onclick="openBaixaInsumoModal('${item.id}')" class="btn-press p-2 rounded-lg hover:bg-amber-500/10 text-amber-500 dark:text-amber-400 transition" title="Registrar Saída / Baixa Avulsa" aria-label="Registrar Saída ou Baixa de ${escapeHtml(item.nome)}">
                                                 <i data-lucide="arrow-down-circle" class="w-4 h-4"></i>
                                             </button>
-                                            <button type="button" onclick="openInsumoModal('${item.id}')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 transition" title="Editar Insumo">
+                                            <button type="button" onclick="openInsumoModal('${item.id}')" class="btn-press p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 transition" title="Editar Insumo" aria-label="Editar ${escapeHtml(item.nome)}">
                                                 <i data-lucide="pencil" class="w-4 h-4"></i>
                                             </button>
-                                            <button type="button" onclick="duplicateCatalogItem('${item.id}')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 transition" title="Duplicar">
+                                            <button type="button" onclick="duplicateCatalogItem('${item.id}')" class="btn-press p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 transition" title="Duplicar" aria-label="Duplicar ${escapeHtml(item.nome)}">
                                                 <i data-lucide="copy" class="w-4 h-4"></i>
                                             </button>
-                                            <button type="button" onclick="confirmDeleteItem('${item.id}')" class="p-1.5 rounded-lg hover:bg-rose-500/10 text-rose-500 dark:text-rose-400 transition" title="Excluir">
+                                            <button type="button" onclick="confirmDeleteItem('${item.id}')" class="btn-press p-2 rounded-lg hover:bg-rose-500/10 text-rose-500 dark:text-rose-400 transition" title="Excluir" aria-label="Excluir ${escapeHtml(item.nome)}">
                                                 <i data-lucide="trash-2" class="w-4 h-4"></i>
                                             </button>
                                         </div>
@@ -286,5 +289,9 @@ function confirmDeleteItem(id) {
             return true;
         }
     );
+}
+
+function openNewInsumoModal(id = null) {
+    return openInsumoModal(id);
 }
 
