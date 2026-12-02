@@ -1,12 +1,14 @@
 /**
  * PROCESSO PRINCIPAL DESKTOP WINDOWS — SISTEMA LÓTUS (ARGON RUNTIME)
+ * Gerencia janela nativa, preload IPC e auto-update via GitHub Releases
  */
-const { app, BrowserWindow, shell, Menu } = require('electron');
+const { app, BrowserWindow, shell, Menu, ipcMain } = require('electron');
 const path = require('path');
-const { handleVelopackStartupEvents, checkForSilentUpdates } = require('./updater');
-
-// Intercepta eventos de instalação/atualização rápida do Velopack antes de iniciar a UI
-handleVelopackStartupEvents();
+const {
+    initDesktopUpdater,
+    checkForDesktopUpdates,
+    quitAndInstallUpdate
+} = require('./updater');
 
 const gotTheLock = app.requestSingleInstanceLock();
 let mainWindow = null;
@@ -21,6 +23,12 @@ if (!gotTheLock) {
         }
     });
 
+    function registerIpcHandlers() {
+        ipcMain.handle('lotus:get-version', () => app.getVersion());
+        ipcMain.handle('lotus:check-updates', () => checkForDesktopUpdates());
+        ipcMain.handle('lotus:install-update', () => quitAndInstallUpdate());
+    }
+
     function createWindow() {
         const iconPath = path.join(__dirname, '../icon.ico');
 
@@ -34,6 +42,7 @@ if (!gotTheLock) {
             backgroundColor: '#090d16',
             autoHideMenuBar: true,
             webPreferences: {
+                preload: path.join(__dirname, 'preload.js'),
                 nodeIntegration: false,
                 contextIsolation: true,
                 sandbox: false,
@@ -46,10 +55,12 @@ if (!gotTheLock) {
         const indexPath = path.join(__dirname, '../index.html');
         mainWindow.loadFile(indexPath);
 
+        initDesktopUpdater(mainWindow);
+
         // Checa atualizações silenciosas em background 8 segundos após carregar a janela
         mainWindow.webContents.once('did-finish-load', () => {
             setTimeout(() => {
-                checkForSilentUpdates(mainWindow);
+                checkForDesktopUpdates();
             }, 8000);
         });
 
@@ -74,6 +85,7 @@ if (!gotTheLock) {
     }
 
     app.whenReady().then(() => {
+        registerIpcHandlers();
         createWindow();
 
         app.on('activate', () => {

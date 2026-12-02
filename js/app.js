@@ -34,9 +34,9 @@ window.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        // Ctrl/Cmd + 1..6: Troca de Abas
-        if ((e.ctrlKey || e.metaKey) && e.key >= '1' && e.key <= '6') {
-            const tabs = ['calc', 'itens', 'kits', 'lotes', 'historico', 'config'];
+        // Ctrl/Cmd + 1..5: Troca de Abas
+        if ((e.ctrlKey || e.metaKey) && e.key >= '1' && e.key <= '5') {
+            const tabs = ['calc', 'itens', 'kits', 'historico', 'config'];
             const targetTab = tabs[parseInt(e.key, 10) - 1];
             if (targetTab && typeof switchTab === 'function') {
                 e.preventDefault();
@@ -45,12 +45,20 @@ window.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        // Ctrl/Cmd + K ou F: Foca na busca da aba ativa
-        if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K' || e.key === 'f' || e.key === 'F')) {
+        // Ctrl/Cmd + K: Abre ou fecha a Central Flutuante (Calc + Ações)
+        if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
+            e.preventDefault();
+            if (typeof toggleQuickMenu === 'function') {
+                toggleQuickMenu('calc');
+            }
+            return;
+        }
+
+        // Ctrl/Cmd + F: Foca na busca local da aba ativa
+        if ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F')) {
             const searchMap = {
                 itens: 'catalog-search',
                 kits: 'filter-kit-search',
-                lotes: 'batch-search-input',
                 historico: 'history-search-input'
             };
             const activeInputId = searchMap[typeof activeTab !== 'undefined' ? activeTab : ''];

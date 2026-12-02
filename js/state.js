@@ -24,8 +24,10 @@ var appState = {
         quantidades_kits: {},
         quantidades_itens: {},
         picking_checked: {},
-        ordem_titulo: 'Lote de Bancada'
+        ordem_titulo: 'Lote de Bancada',
+        abater_kits_prontos: false
     },
+    lotes_salvos: [],
     historico_compras: [],
     historico_baixas: [],
     last_updated: null,
@@ -151,9 +153,11 @@ function loadState() {
                     quantidades_kits: parsed.lote_atual.quantidades_kits || parsed.lote_atual.quantidades || {},
                     quantidades_itens: parsed.lote_atual.quantidades_itens || {},
                     picking_checked: parsed.lote_atual.picking_checked || {},
-                    ordem_titulo: parsed.lote_atual.ordem_titulo || 'Lote de Bancada'
+                    ordem_titulo: parsed.lote_atual.ordem_titulo || 'Lote de Bancada',
+                    abater_kits_prontos: Boolean(parsed.lote_atual.abater_kits_prontos)
                 };
             }
+            appState.lotes_salvos = Array.isArray(parsed?.lotes_salvos) ? parsed.lotes_salvos : [];
             appState.historico_compras = Array.isArray(parsed?.historico_compras) ? parsed.historico_compras : [];
             appState.historico_baixas = Array.isArray(parsed?.historico_baixas) ? parsed.historico_baixas : [];
             appState.last_backup_export = parsed?.last_backup_export || null;

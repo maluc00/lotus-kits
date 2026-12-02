@@ -73,6 +73,17 @@ function openPromptModal(config) {
 
         const fieldsHtml = (config.fields || []).map((f, idx) => {
             const inputId = `lotus-prompt-field-${f.name}`;
+            if (f.type === 'textarea') {
+                return `
+                    <div>
+                        <label for="${inputId}" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">${escapeHtml(f.label)}</label>
+                        <textarea id="${inputId}" name="${escapeHtml(f.name)}" rows="${f.rows || 4}"
+                            placeholder="${escapeHtml(f.placeholder || '')}"
+                            ${f.required ? 'required' : ''}
+                            class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono outline-none focus-lotus resize-y">${escapeHtml(f.defaultValue ?? '')}</textarea>
+                    </div>
+                `;
+            }
             if (f.type === 'select') {
                 const opts = (f.options || []).map(o =>
                     `<option value="${escapeHtml(o.value)}" ${o.value === f.defaultValue ? 'selected' : ''}>${escapeHtml(o.label)}</option>`
@@ -153,6 +164,11 @@ function openPromptModal(config) {
 
 function closePromptModal(result = null) {
     const backdrop = document.getElementById('prompt-modal-backdrop');
+    const content = document.getElementById('prompt-modal-content');
+    if (content) {
+        content.classList.remove('max-w-2xl', 'max-w-xl', 'max-w-lg');
+        content.classList.add('max-w-md');
+    }
     if (backdrop) {
         backdrop.classList.add('hidden');
         backdrop.classList.remove('flex');
@@ -168,6 +184,11 @@ function closePromptModal(result = null) {
  * Fecha qualquer modal aberto ao pressionar Escape ou botão Voltar
  */
 function closeAnyOpenModal() {
+    const quickBd = document.getElementById('quick-menu-backdrop');
+    if (quickBd && !quickBd.classList.contains('hidden')) {
+        if (typeof closeQuickMenu === 'function') closeQuickMenu();
+        return true;
+    }
     const promptBd = document.getElementById('prompt-modal-backdrop');
     if (promptBd && !promptBd.classList.contains('hidden')) {
         closePromptModal(null);
@@ -176,6 +197,37 @@ function closeAnyOpenModal() {
     const customBd = document.getElementById('custom-modal-backdrop');
     if (customBd && !customBd.classList.contains('hidden')) {
         closeCustomModal();
+        return true;
+    }
+    const appBd = document.getElementById('app-modal-backdrop');
+    if (appBd && !appBd.classList.contains('hidden')) {
+        appBd.classList.add('hidden');
+        appBd.classList.remove('flex');
+        return true;
+    }
+    const kitBd = document.getElementById('kit-builder-modal-backdrop');
+    if (kitBd && !kitBd.classList.contains('hidden')) {
+        if (typeof closeKitBuilderModal === 'function') closeKitBuilderModal();
+        return true;
+    }
+    const compraBd = document.getElementById('nova-compra-modal-backdrop');
+    if (compraBd && !compraBd.classList.contains('hidden')) {
+        if (typeof closeNovaCompraModal === 'function') closeNovaCompraModal();
+        return true;
+    }
+    const baixaInsumoBd = document.getElementById('baixa-insumo-modal-backdrop');
+    if (baixaInsumoBd && !baixaInsumoBd.classList.contains('hidden')) {
+        if (typeof closeBaixaInsumoModal === 'function') closeBaixaInsumoModal();
+        return true;
+    }
+    const montarKitBd = document.getElementById('montar-kit-modal-backdrop');
+    if (montarKitBd && !montarKitBd.classList.contains('hidden')) {
+        if (typeof closeMontarKitModal === 'function') closeMontarKitModal();
+        return true;
+    }
+    const baixarKitBd = document.getElementById('baixar-kit-modal-backdrop');
+    if (baixarKitBd && !baixarKitBd.classList.contains('hidden')) {
+        if (typeof closeBaixarKitProntoModal === 'function') closeBaixarKitProntoModal();
         return true;
     }
     return false;

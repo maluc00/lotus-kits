@@ -60,9 +60,44 @@ function renderItensList() {
         return;
     }
 
+    const mobileCardsHtml = pag.pagedItems.map(item => {
+        const usage = getItemUsageCount(item.id);
+        const estAtual = Number(item.estoque_atual ?? 0);
+        const estMin = Number(item.estoque_minimo ?? 5);
+        const isLowStock = estAtual <= estMin;
+        const unit = item.unidade || 'un';
+        return `
+            <div class="p-4 space-y-3">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0 flex-1">
+                        <span class="font-bold text-sm text-slate-900 dark:text-white block truncate">${escapeHtml(item.nome)}</span>
+                        <div class="flex items-center gap-2 mt-1">${getCategoryBadge(item.categoria)}<span class="text-[11px] text-slate-400">${usage > 0 ? `${usage} kit(s)` : 'Avulso'}</span></div>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <span class="text-[10px] text-slate-400 block uppercase">Custo</span>
+                        <button type="button" onclick="openItemCostHistoryModal('${item.id}')" class="text-sm font-bold text-slate-900 dark:text-white hover:text-lotus-accent transition inline-flex items-center gap-1" title="Ver histórico de custo">${formatCurrency(item.custo)}/${escapeHtml(unit)}${(item.historico_custos || []).length > 0 ? '<i data-lucide="trending-up" class="w-3 h-3 text-lotus-accent"></i>' : ''}</button>
+                    </div>
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-1">
+                    <div class="inline-flex items-center gap-1.5">
+                        <button type="button" onclick="quickStepItemStock('${item.id}', -1)" class="btn-press w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-sm flex items-center justify-center" aria-label="Reduzir estoque de ${escapeHtml(item.nome)}">-</button>
+                        <span class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 ${isLowStock ? 'bg-amber-500/15 text-amber-500 border border-amber-500/30' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}">${formatQty(estAtual, unit)} ${escapeHtml(unit)}</span>
+                        <button type="button" onclick="quickStepItemStock('${item.id}', 1)" class="btn-press w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-sm flex items-center justify-center" aria-label="Adicionar estoque de ${escapeHtml(item.nome)}">+</button>
+                    </div>
+                    <div class="inline-flex items-center gap-1">
+                        <button type="button" onclick="openBaixaInsumoModal('${item.id}')" class="btn-press p-2 rounded-xl bg-amber-500/10 text-amber-500" aria-label="Baixa de ${escapeHtml(item.nome)}"><i data-lucide="arrow-down-circle" class="w-4 h-4"></i></button>
+                        <button type="button" onclick="openInsumoModal('${item.id}')" class="btn-press p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500" aria-label="Editar ${escapeHtml(item.nome)}"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                        <button type="button" onclick="duplicateCatalogItem('${item.id}')" class="btn-press p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500" aria-label="Duplicar ${escapeHtml(item.nome)}"><i data-lucide="copy" class="w-4 h-4"></i></button>
+                        <button type="button" onclick="confirmDeleteItem('${item.id}')" class="btn-press p-2 rounded-xl bg-rose-500/10 text-rose-500" aria-label="Excluir ${escapeHtml(item.nome)}"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </div>
+                </div>
+            </div>`;
+    }).join('');
+
     container.innerHTML = `
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-            <div class="overflow-x-auto">
+            <div class="md:hidden divide-y divide-slate-100 dark:divide-slate-800/70">${mobileCardsHtml}</div>
+            <div class="hidden md:block overflow-x-auto">
                 <table class="w-full text-left border-collapse min-w-[700px]">
                     <thead>
                         <tr class="bg-slate-50/90 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase tracking-wider text-slate-400 whitespace-nowrap">
@@ -110,7 +145,10 @@ function renderItensList() {
                                         }
                                     </td>
                                     <td class="py-3.5 px-4 text-right font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
-                                        ${formatCurrency(item.custo)}
+                                        <button type="button" onclick="openItemCostHistoryModal('${item.id}')" class="hover:text-lotus-accent transition inline-flex items-center gap-1" title="Ver histórico de evolução de custo">
+                                            ${formatCurrency(item.custo)}
+                                            ${(item.historico_custos || []).length > 0 ? '<i data-lucide="trending-up" class="w-3.5 h-3.5 text-lotus-accent"></i>' : ''}
+                                        </button>
                                     </td>
                                     <td class="py-3.5 px-4 text-right whitespace-nowrap">
                                         <div class="inline-flex items-center gap-1">
@@ -219,6 +257,9 @@ async function openInsumoModal(editId = null) {
             ? analyzeItemCostSensitivity(editId, custo, nome, unidade)
             : null;
 
+        if (typeof recordItemCostHistory === 'function' && Math.abs(custo - Number(existing.custo)) > 0.001) {
+            recordItemCostHistory(existing, custo, 'Edição Manual');
+        }
         existing.nome = nome;
         existing.categoria = categoria;
         existing.unidade = unidade;
@@ -230,7 +271,6 @@ async function openInsumoModal(editId = null) {
         renderItensList();
         if (typeof populateKitInsumosSelect === 'function') populateKitInsumosSelect();
         if (typeof renderKitsCards === 'function') renderKitsCards();
-        if (typeof renderBatchPlanner === 'function') renderBatchPlanner();
 
         if (sensitivityReport && typeof openSensitivityModal === 'function') {
             const decision = await openSensitivityModal(sensitivityReport);
@@ -280,12 +320,21 @@ function confirmDeleteItem(id) {
         `Excluir "${item.nome}"?`,
         warning,
         () => {
+            const removedIdx = appState.itens.findIndex(i => i.id === id);
+            const snapshot = JSON.parse(JSON.stringify(item));
             appState.itens = appState.itens.filter(i => i.id !== id);
             saveState(true);
             renderItensList();
             if (typeof populateKitInsumosSelect === 'function') populateKitInsumosSelect();
             if (typeof renderKitsCards === 'function') renderKitsCards();
-            showToast('Insumo removido do catálogo.', 'info');
+            showToast(`Insumo "${snapshot.nome}" removido.`, 'info', {
+                onUndo: () => {
+                    appState.itens.splice(Math.min(removedIdx, appState.itens.length), 0, snapshot);
+                    saveState(true);
+                    if (typeof refreshAllViews === 'function') refreshAllViews();
+                    showToast(`"${snapshot.nome}" restaurado!`);
+                }
+            });
             return true;
         }
     );

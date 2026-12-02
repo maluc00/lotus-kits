@@ -1,13 +1,38 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-    <rect width="512" height="512" rx="128" fill="#ec4899"/>
+    <defs>
+        <linearGradient id="lotusBg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#2d1430"/>
+            <stop offset="100%" stop-color="#140c1b"/>
+        </linearGradient>
+        <radialGradient id="lotusGlow" cx="50%" cy="54%" r="44%">
+            <stop offset="0%" stop-color="#f472b6" stop-opacity="0.34"/>
+            <stop offset="100%" stop-color="#140c1b" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="petalOuter" x1="256" y1="210" x2="256" y2="380" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#fbcfe8"/>
+            <stop offset="100%" stop-color="#ec4899"/>
+        </linearGradient>
+        <linearGradient id="petalMid" x1="256" y1="150" x2="256" y2="376" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#f9a8d4"/>
+            <stop offset="100%" stop-color="#db2777"/>
+        </linearGradient>
+        <linearGradient id="petalCenter" x1="256" y1="92" x2="256" y2="378" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#fff1f5"/>
+            <stop offset="38%" stop-color="#f472b6"/>
+            <stop offset="100%" stop-color="#be185d"/>
+        </linearGradient>
+    </defs>
+    <rect width="512" height="512" rx="124" fill="url(#lotusBg)"/>
+    <circle cx="256" cy="276" r="210" fill="url(#lotusGlow)"/>
     <!-- Pétalas Laterais Externas -->
-    <path d="M256 368C164 368 88 308 72 224C128 220 184 252 216 308" stroke="white" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" fill="rgba(255,255,255,0.12)"/>
-    <path d="M256 368C348 368 424 308 440 224C384 220 328 252 296 308" stroke="white" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" fill="rgba(255,255,255,0.12)"/>
+    <path d="M254 374C154 374 72 316 56 226C124 218 196 266 254 374Z" fill="url(#petalOuter)" opacity="0.92"/>
+    <path d="M258 374C358 374 440 316 456 226C388 218 316 266 258 374Z" fill="url(#petalOuter)" opacity="0.92"/>
     <!-- Pétalas Intermediárias -->
-    <path d="M256 364C188 340 136 264 148 168C196 184 232 232 256 296" stroke="white" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" fill="rgba(255,255,255,0.18)"/>
-    <path d="M256 364C324 340 376 264 364 168C316 184 280 232 256 296" stroke="white" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" fill="rgba(255,255,255,0.18)"/>
-    <!-- Pétala Central da Flor de Lótus -->
-    <path d="M256 368C208 308 204 200 256 112C308 200 304 308 256 368Z" stroke="white" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" fill="rgba(255,255,255,0.28)"/>
-    <!-- Base Serene -->
-    <path d="M144 404C184 388 328 388 368 404" stroke="white" stroke-width="24" stroke-linecap="round"/>
+    <path d="M256 376C174 344 120 258 140 152C202 182 238 258 256 376Z" fill="url(#petalMid)"/>
+    <path d="M256 376C338 344 392 258 372 152C310 182 274 258 256 376Z" fill="url(#petalMid)"/>
+    <!-- Pétala Central -->
+    <path d="M256 382C190 310 190 190 256 96C322 190 322 310 256 382Z" fill="url(#petalCenter)"/>
+    <!-- Brilho interno & Base serena -->
+    <path d="M256 352C226 300 228 214 256 146C284 214 286 300 256 352Z" fill="#fff1f5" opacity="0.28"/>
+    <path d="M148 408C210 388 302 388 364 408" stroke="#f9a8d4" stroke-width="18" stroke-linecap="round" opacity="0.85"/>
 </svg>

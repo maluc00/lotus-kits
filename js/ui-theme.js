@@ -23,12 +23,13 @@ var lotusThemeState = {
 
 function getLotusLogoSVG(className = 'w-6 h-6') {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none" class="${className}">
-        <path d="M256 380C156 380 76 314 60 224C120 220 180 254 214 314" stroke="currentColor" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M256 380C356 380 436 314 452 224C392 220 332 254 298 314" stroke="currentColor" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M256 376C184 348 128 268 140 164C192 180 230 232 256 300" stroke="currentColor" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M256 376C328 348 384 268 372 164C320 180 282 232 256 300" stroke="currentColor" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M256 380C204 314 200 196 256 100C312 196 308 314 256 380Z" stroke="currentColor" stroke-width="34" stroke-linecap="round" stroke-linejoin="round" fill="currentColor" fill-opacity="0.22"/>
-        <path d="M136 422C184 404 328 404 376 422" stroke="currentColor" stroke-width="32" stroke-linecap="round"/>
+        <path d="M254 374C154 374 72 316 56 226C124 218 196 266 254 374Z" fill="#fbcfe8"/>
+        <path d="M258 374C358 374 440 316 456 226C388 218 316 266 258 374Z" fill="#fbcfe8"/>
+        <path d="M256 376C174 344 120 258 140 152C202 182 238 258 256 376Z" fill="#f472b6"/>
+        <path d="M256 376C338 344 392 258 372 152C310 182 274 258 256 376Z" fill="#f472b6"/>
+        <path d="M256 382C190 310 190 190 256 96C322 190 322 310 256 382Z" fill="#ec4899"/>
+        <path d="M256 350C224 298 226 210 256 140C286 210 288 298 256 350Z" fill="#fff1f5" fill-opacity="0.48"/>
+        <path d="M148 408C210 388 302 388 364 408" stroke="#f9a8d4" stroke-width="22" stroke-linecap="round"/>
     </svg>`;
 }
 
@@ -121,6 +122,12 @@ function syncLotusThemeControlsUI() {
 
     document.querySelectorAll('.lotus-brand-icon').forEach(el => {
         el.innerHTML = getLotusLogoSVG(el.dataset.size || 'w-6 h-6');
+    });
+
+    const badgeIcon = mode === 'dark' ? 'sun' : 'moon';
+    ['theme-badge-desk', 'theme-badge-mob'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = `<i data-lucide="${badgeIcon}" class="w-2.5 h-2.5"></i>`;
     });
 
     ['dark', 'light'].forEach(m => {

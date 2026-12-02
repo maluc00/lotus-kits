@@ -158,7 +158,6 @@ function quickStepItemStock(id, delta) {
     saveState(true);
     if (typeof renderItensList === 'function') renderItensList();
     if (typeof renderKitsCards === 'function') renderKitsCards();
-    if (typeof renderBatchPlanner === 'function') renderBatchPlanner();
 }
 
 /**
@@ -205,15 +204,20 @@ function exportItensCSV() {
         ].join(';');
     });
     const csvContent = '\uFEFF' + headers.join(';') + '\n' + rows.join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `lotus_insumos_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    const filename = `lotus_insumos_${new Date().toISOString().slice(0, 10)}.csv`;
+    if (typeof saveOrShareTextFile === 'function') {
+        saveOrShareTextFile({ filename, content: csvContent, mimeType: 'text/csv;charset=utf-8;', title: 'Catálogo de Insumos Lótus' });
+    } else {
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', filename);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+    }
     showToast('Planilha de insumos exportada (.CSV)!', 'success');
 }
 
@@ -222,4 +226,115 @@ function handleCatalogSearch(val) { return setCatalogSearch(val); }
 function handleCategoryFilter(val) { return setCatalogCategory(val); }
 function handleCatalogSort(val) { return setCatalogSort(val); }
 function handlePageSizeChange(val) { return setCatalogPageSize(val); }
+
+/**
+ * Gera a Lista de Compras com todos os insumos em estoque crítico ou zerado
+ */
+function getCriticalShoppingList() {
+    const itens = (appState.itens || [])
+        .filter(i => Number(i.estoque_atual ?? 0) <= Number(i.estoque_minimo ?? 5))
+        .map(i => {
+            const estAtual = Math.max(0, Number(i.estoque_atual) || 0);
+            const estMin = Math.max(0, Number(i.estoque_minimo ?? 5));
+            const falta = Math.max(1, Number(((estMin * 2) - estAtual).toFixed(2)));
+            const custo = Math.max(0, Number(i.custo) || 0);
+            return {
+                item_id: i.id,
+                nome: i.nome,
+                categoria: i.categoria || 'Outro',
+                unidade: i.unidade || 'un',
+                estoque_atual: estAtual,
+                estoque_minimo: estMin,
+                falta,
+                custo_unit: custo,
+                custo_estimado: Number((falta * custo).toFixed(2))
+            };
+        });
+    const totalCusto = itens.reduce((acc, it) => acc + it.custo_estimado, 0);
+    return { items: itens, totalCusto: Number(totalCusto.toFixed(2)) };
+}
+
+function generateShoppingListWhatsAppText(itemsList = null, titulo = 'LISTA DE COMPRAS (ESTOQUE CRÍTICO)') {
+    const list = Array.isArray(itemsList) ? itemsList : getCriticalShoppingList().items;
+    if (!list || list.length === 0) return null;
+    let total = 0;
+    let text = `🌸 *LÓTUS — ${titulo}*\n`;
+    text += `📅 ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}\n\n`;
+    list.forEach(it => {
+        const qtd = Number(it.falta || it.quantidade || 1);
+        const sub = Number(it.custo_estimado || it.custo_falta || (qtd * (it.custo_unit || 0)));
+        total += sub;
+        text += `• *${it.nome}*: repor ${formatQty(qtd, it.unidade)} ${it.unidade || 'un'} (Est.: ${formatCurrency(sub)})\n`;
+    });
+    text += `\n💰 *Total Estimado:* ${formatCurrency(total)}`;
+    return text;
+}
+
+function dispatchShoppingListWhatsApp(customItems = null, titulo = 'LISTA DE COMPRAS (ESTOQUE CRÍTICO)') {
+    const text = generateShoppingListWhatsAppText(customItems, titulo);
+    if (!text) {
+        showToast('Todos os insumos estão abastecidos! Nenhum item crítico para enviar.', 'info');
+        return;
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+    showToast('Lista de compras pronta no WhatsApp!', 'info');
+}
+
+function openNovaCompraFromShoppingList() {
+    const { items } = getCriticalShoppingList();
+    if (typeof closePromptModal === 'function') closePromptModal(null);
+    if (items.length === 0) {
+        showToast('Nenhum insumo em alerta crítico para repor.', 'info');
+        return;
+    }
+    if (typeof openNovaCompraModal === 'function') {
+        openNovaCompraModal(items.map(i => ({ item_id: i.item_id, quantidade: i.falta, custo_unitario: i.custo_unit })));
+    }
+}
+
+function openShoppingListModal() {
+    const { items, totalCusto } = getCriticalShoppingList();
+    const backdrop = document.getElementById('prompt-modal-backdrop');
+    const container = document.getElementById('prompt-modal-content');
+    if (!backdrop || !container) return;
+
+    const listHtml = items.length === 0
+        ? `<div class="py-8 text-center space-y-2"><i data-lucide="check-circle-2" class="w-10 h-10 text-emerald-500 mx-auto"></i><p class="text-sm font-bold text-emerald-500">Estoque 100% saudável!</p><p class="text-xs text-slate-400">Nenhum insumo está abaixo ou no limite do estoque mínimo.</p></div>`
+        : items.map(it => `
+            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
+                <div class="min-w-0 flex-1">
+                    <span class="font-bold text-slate-800 dark:text-slate-100 block truncate">${escapeHtml(it.nome)}</span>
+                    <span class="text-[11px] text-slate-400">Atual: <strong class="text-amber-500">${formatQty(it.estoque_atual, it.unidade)}</strong> • Mín: ${formatQty(it.estoque_minimo, it.unidade)} ${escapeHtml(it.unidade)}</span>
+                </div>
+                <div class="text-right shrink-0">
+                    <span class="block font-bold text-lotus-accent">Repor ${formatQty(it.falta, it.unidade)} ${escapeHtml(it.unidade)}</span>
+                    <span class="text-[11px] text-slate-400">${formatCurrency(it.custo_estimado)}</span>
+                </div>
+            </div>`).join('');
+
+    container.classList.remove('max-w-md', 'max-w-2xl');
+    container.classList.add('max-w-xl');
+    container.innerHTML = `
+        <div class="space-y-4">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h4 class="font-bold text-base flex items-center gap-2"><i data-lucide="shopping-cart" class="w-5 h-5 text-lotus-accent"></i> Lista de Compras (Faltantes)</h4>
+                    <p class="text-xs text-slate-400 mt-0.5">${items.length} insumo(s) em alerta crítico • Investimento est.: <strong class="text-slate-800 dark:text-white">${formatCurrency(totalCusto)}</strong></p>
+                </div>
+                <button type="button" onclick="closePromptModal(null)" class="p-1.5 rounded-lg text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div class="max-h-72 overflow-y-auto space-y-2 pr-1">${listHtml}</div>
+            <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button type="button" onclick="closePromptModal(null)" class="btn-press px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold">Fechar</button>
+                ${items.length > 0 ? `
+                    <button type="button" onclick="dispatchShoppingListWhatsApp()" class="btn-press px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i> WhatsApp</button>
+                    <button type="button" onclick="openNovaCompraFromShoppingList()" class="btn-press px-4 py-2 rounded-xl bg-lotus-accent text-white text-xs font-bold flex items-center gap-1.5"><i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i> Lançar Compra</button>
+                ` : ''}
+            </div>
+        </div>`;
+    backdrop.classList.remove('hidden');
+    backdrop.classList.add('flex');
+    if (window.lucide) window.lucide.createIcons();
+}
+
 

@@ -10,7 +10,7 @@ var historyActiveTab = 'entradas'; // 'entradas' | 'saidas'
 /**
  * Registra uma entrada de compra de matérias-primas no estoque
  */
-function registrarEntradaCompra({ fornecedor, itens, data }) {
+function registrarEntradaCompra({ fornecedor, itens, data, modo_custo = 'ultimo' }) {
     if (!fornecedor || !fornecedor.trim()) {
         throw new Error('Informe o nome do fornecedor da compra.');
     }
@@ -19,6 +19,7 @@ function registrarEntradaCompra({ fornecedor, itens, data }) {
     }
 
     const regItens = [];
+    const sensitivityReports = [];
     let totalCompra = 0;
 
     itens.forEach(entry => {
@@ -30,16 +31,29 @@ function registrarEntradaCompra({ fornecedor, itens, data }) {
         const subtotal = Number((qtd * custoUnit).toFixed(2));
         totalCompra += subtotal;
 
-        // Atualiza estoque físico no catálogo
-        catItem.estoque_atual = Number((Number(catItem.estoque_atual || 0) + qtd).toFixed(2));
+        const estoqueAntes = Math.max(0, Number(catItem.estoque_atual) || 0);
+        const oldCusto = Math.max(0, Number(catItem.custo) || 0);
 
-        // Se informou custo unitário diferente, atualiza e dispara sensibilidade se mudou
-        const oldCusto = Number(catItem.custo);
-        if (custoUnit > 0 && Math.abs(custoUnit - oldCusto) > 0.001) {
-            catItem.custo = custoUnit;
-            if (typeof triggerCostSensitivityCheck === 'function') {
-                setTimeout(() => triggerCostSensitivityCheck(catItem.id, oldCusto, custoUnit), 100);
+        // Atualiza estoque físico no catálogo
+        catItem.estoque_atual = Number((estoqueAntes + qtd).toFixed(2));
+
+        let novoCustoCatalogo = oldCusto;
+        if (modo_custo === 'medio' && (estoqueAntes + qtd) > 0) {
+            novoCustoCatalogo = Number((((estoqueAntes * oldCusto) + (qtd * custoUnit)) / (estoqueAntes + qtd)).toFixed(2));
+        } else if (modo_custo !== 'manter' && custoUnit > 0) {
+            novoCustoCatalogo = custoUnit;
+        }
+
+        if (novoCustoCatalogo > 0 && Math.abs(novoCustoCatalogo - oldCusto) > 0.001) {
+            if (typeof analyzeItemCostSensitivity === 'function') {
+                const report = analyzeItemCostSensitivity(catItem.id, novoCustoCatalogo, catItem.nome, catItem.unidade);
+                if (report) sensitivityReports.push(report);
             }
+            if (typeof recordItemCostHistory === 'function') {
+                const origemTxt = modo_custo === 'medio' ? 'Compra (Média Ponderada)' : 'Compra (Último Custo)';
+                recordItemCostHistory(catItem, novoCustoCatalogo, origemTxt);
+            }
+            catItem.custo = novoCustoCatalogo;
         }
 
         regItens.push({
@@ -64,6 +78,10 @@ function registrarEntradaCompra({ fornecedor, itens, data }) {
         appState.historico_compras = [];
     }
     appState.historico_compras.unshift(novoRegistro);
+
+    if (typeof window !== 'undefined') {
+        window.__pendingSensitivityReports = sensitivityReports;
+    }
 
     saveState(true);
     if (typeof refreshAllViews === 'function') refreshAllViews();
@@ -265,6 +283,14 @@ function estornarBaixa(baixaId) {
                 catItem.estoque_atual = Number((catItem.estoque_atual + entry.quantidade).toFixed(2));
             }
         });
+        (baixa.kits_creditados || []).forEach(kc => {
+            const kit = appState.kits.find(k => k.id === kc.kit_id);
+            if (kit) kit.estoque_pronto = Math.max(0, Number(kit.estoque_pronto || 0) - (Number(kc.quantidade) || 0));
+        });
+        (baixa.kits_prateleira_usados || []).forEach(kp => {
+            const kit = appState.kits.find(k => k.id === kp.kit_id);
+            if (kit) kit.estoque_pronto = Number(kit.estoque_pronto || 0) + (Number(kp.quantidade) || 0);
+        });
     }
 
     baixa.estornado = true;
@@ -273,5 +299,28 @@ function estornarBaixa(baixaId) {
     saveState(true);
     if (typeof refreshAllViews === 'function') refreshAllViews();
     return baixa;
+}
+
+/**
+ * Estorna com segurança uma entrada de compra e subtrai o saldo do catálogo (piso 0)
+ */
+function estornarCompra(compraId) {
+    const compra = (appState.historico_compras || []).find(c => c.id === compraId);
+    if (!compra) throw new Error('Registro de compra não localizado.');
+    if (compra.estornado) throw new Error('Esta compra já foi estornada anteriormente.');
+
+    (compra.itens || []).forEach(entry => {
+        const catItem = appState.itens.find(i => i.id === entry.item_id);
+        if (catItem) {
+            catItem.estoque_atual = Math.max(0, Number(((Number(catItem.estoque_atual) || 0) - (Number(entry.quantidade) || 0)).toFixed(2)));
+        }
+    });
+
+    compra.estornado = true;
+    compra.data_estorno = new Date().toISOString();
+
+    saveState(true);
+    if (typeof refreshAllViews === 'function') refreshAllViews();
+    return compra;
 }
 

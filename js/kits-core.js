@@ -97,7 +97,6 @@ function syncSavedKitWithCatalog(kitId) {
     kit.custo_total_gravado = computeKitItemsCMV(kit.itens_snapshot) + (Number(kit.custo_extra) || 0);
     saveState(true);
     if (typeof renderKitsCards === 'function') renderKitsCards();
-    if (typeof renderBatchPlanner === 'function') renderBatchPlanner();
     showToast(`Ficha técnica de "${kit.nome}" atualizada com os custos vigentes!`, 'info');
 }
 
@@ -215,15 +214,20 @@ function exportKitsCSV() {
     });
 
     const csvContent = '\uFEFF' + headers.join(';') + '\n' + rows.join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `lotus_kits_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    const filename = `lotus_kits_${new Date().toISOString().slice(0, 10)}.csv`;
+    if (typeof saveOrShareTextFile === 'function') {
+        saveOrShareTextFile({ filename, content: csvContent, mimeType: 'text/csv;charset=utf-8;', title: 'Kits Comerciais Lótus' });
+    } else {
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', filename);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+    }
     showToast('Planilha de kits exportada (.CSV)!', 'success');
 }
 

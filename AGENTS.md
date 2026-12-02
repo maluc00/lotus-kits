@@ -6,12 +6,12 @@ Este documento define as regras invioláveis de engenharia de software, identida
 
 ## 1. Identidade & Escopo Oficial do Produto
 
-1. **Identidade Oficial:** A aplicação chama-se oficial e exclusivamente **Lótus**, representada por um ícone vetorial minimalista de flor de lótus em SVG puro responsivo à cor de acento ativa via `currentColor`.
+1. **Identidade Oficial:** A aplicação chama-se oficial e exclusivamente **Lótus**, representada por um ícone vetorial minimalista de Flor de Lótus em camadas de tons de rosa (`icon.svg` + `getLotusLogoSVG()`), cujo clique no cabeçalho alterna diretamente o tema Claro/Escuro.
    - Proibido usar "GestorKits" ou "GestorPro" em qualquer arquivo, texto de UI, comentários ou manifests.
 2. **Escopo Estrito de Bancada e Planejamento Interno:**
-   - O **Lótus** é uma ferramenta voltada exclusivamente ao planejamento interno de bancada, formação de preços de venda, ficha técnica congelada (BOM Snapshot), controle físico de estoque de insumos, saldo físico de kits prontos em prateleira e explosão MRP interna de lotes (kits e insumos avulsos com saldo a repor/comprar).
+   - O **Lótus** é uma ferramenta voltada exclusivamente ao planejamento interno de bancada, formação de preços de venda (Cockpit + Calculadora Flutuante `Ctrl+K`), ficha técnica congelada (BOM Snapshot), controle físico de estoque de insumos, saldo físico de kits prontos em prateleira e Lista de Compras de insumos críticos/faltantes.
    - **Zero Negociação Externa ou Saídas Regulatórias:** Proibido adicionar emissão de notas fiscais (NF-e/NFC-e), obrigações contábeis, descontos de balcão de vendas externas, cálculo de frete para clientes finais ou botão de proposta comercial externa.
-   - **Despacho Operacional Interno WhatsApp:** Geração de mensagem operacional limpa sem número fixo (`wa.me/?text=...`) contendo dados do lote e insumos faltantes para compra.
+   - **Despacho Operacional Interno WhatsApp:** Geração de mensagem operacional limpa sem número fixo (`wa.me/?text=...`) contendo insumos faltantes/críticos para reposição.
 
 ---
 
@@ -70,12 +70,11 @@ O sistema de aparência do **Lótus** é persistido no `localStorage` sob a chav
    - **Tema (`ui-theme.js`):** Tokens CSS (`--lotus-*`), modos (`dark`/`light`), 5 acentos + picker e SVG dinâmico.
    - **Interface Global (`ui.js`):** Navegação entre abas, badges de estoque e Toasts.
    - **Modais Assíncronos (`modals.js`):** Promise modals para confirmação, prompt e alertas.
-   - **Catálogo de Insumos (`catalog-state.js` & `catalog-ui.js`):** CRUD, busca inteligente NFD, paginação, ordenação, tabela 100% largura e baixas avulsas.
-   - **Construtor de Kits (`kits-core.js`, `kits-builder.js`, `kits-ui.js`):** BOM snapshot, duplo estoque (saldo pronto vs capacidade), montagem física, baixa de kits e modal widescreen 2 colunas.
-   - **Planejador de Lotes MRP (`batch-core.js` & `batch-ui.js`):** Layout vertical top-down, seletor Kits vs Avulsos, romaneio MRP, despacho WhatsApp e reposição de faltantes.
-   - **Histórico de Movimentações (`history-state.js` & `history-ui.js`):** Entradas/Compras e Saídas/Baixas com estorno seguro e pré-preenchimento de faltantes.
-   - **Raio-X de Sensibilidade (`sensitivity.js`):** Grafo de dependências e atualização em massa de snapshots.
-   - **Parâmetros, Diagnóstico & Backup (`config.js`):** Tributação global, régua semafórica, diagnóstico de 4 contadores, alerta de backup > 7 dias, exportação `lotus_backup_YYYY-MM-DD_HHmm.json` e importação (substituir vs mesclar).
+   - **Catálogo de Insumos (`catalog-state.js` & `catalog-ui.js`):** CRUD, busca NFD, paginação, ordenação, cards mobile, baixas avulsas e Lista de Compras de faltantes.
+   - **Construtor de Kits (`kits-core.js`, `kits-builder.js`, `kits-ui.js`):** BOM snapshot, duplo estoque (saldo pronto vs capacidade), montagem física com alerta de déficit e baixa de kits.
+   - **Central Flutuante & Inteligência (`quick-menu.js`, `workbench-intel.js`):** Calculadora Flutuante `Ctrl+K`, Ações/Busca NFD, Faixa de Pulso, Presets de Comissão e Histórico de Custos.
+   - **Histórico de Movimentações (`history-state.js`, `history-ui.js`, `history-modals.js`):** Entradas/Compras (custo médio/último), Saídas/Baixas, montagem com prévia de déficit e estorno seguro.
+   - **Configurações, Backup & Auto-Update (`config.js`, `backup-io.js`, `updater-client.js`):** Tributação, régua semafórica, diagnóstico, Backup universal (`LOTUS1:` + `.json` v1/v2) e updates Windows/Android.
    - **Bootstrap (`app.js`):** Inicialização, atalhos de teclado e ciclo de vida.
 
 ---
@@ -84,30 +83,39 @@ O sistema de aparência do **Lótus** é persistido no `localStorage` sob a chav
 
 ```text
 /
-├── index.html                  # [meta: ~320 linhas] Shell estrutural Lótus, Calculadora, Catálogo, Kits, Lotes, Histórico e Config
+├── build.js                    # Validador de limites modulares (<500L), bundle standalone e sync Android/www
+├── build-lotus.bat             # CLI rápida Windows (web, portable, exe, apk, all, run)
+├── index.html                  # Shell Lótus, Calculadora Cockpit, Catálogo, Kits, Histórico, Ctrl+K e Config
 ├── css/
-│   └── styles.css              # [meta: ~170 linhas] Tokens CSS (--lotus-*), animações, modais e @media print A4
+│   └── styles.css              # Tokens CSS (--lotus-*), animações, modais e @media print A4
 ├── js/
-│   ├── state.js                # [meta: ~300 linhas] Estado global (itens, kits com saldo pronto, lotes, histórico de compras e baixas)
-│   ├── ui-theme.js             # [meta: ~150 linhas] Motor de Temas (Escuro/Claro), 5 acentos (#f472b6 padrão) e picker
-│   ├── ui.js                   # [meta: ~180 linhas] Navegação de abas (incluindo Histórico), badges e Toasts
-│   ├── modals.js               # [meta: ~200 linhas] Modais assíncronos baseados em Promise
-│   ├── calc.js                 # [meta: ~350 linhas] SSoT matemático de bancada (CMV, margem, markup e MRP)
-│   ├── sensitivity.js          # [meta: ~250 linhas] Grafo de dependências e motor do Raio-X de Sensibilidade
-│   ├── catalog-state.js        # [meta: ~200 linhas] CRUD de Insumos, busca inteligente NFD, paginação e ordenação
-│   ├── catalog-ui.js           # [meta: ~300 linhas] Tabela 100% largura, ações rápidas de estoque (+/-), baixa avulsa e modal
-│   ├── kits-core.js            # [meta: ~230 linhas] Snapshot BOM, capacidade produtiva, saldo físico e defasagem
-│   ├── kits-builder.js         # [meta: ~360 linhas] Construtor de Fichas Técnicas (BOM) e precificação widescreen
-│   ├── kits-ui.js              # [meta: ~160 linhas] Galeria de cards widescreen com duplo estoque (prontos vs montáveis) e montagem/baixa
-│   ├── batch-core.js           # [meta: ~360 linhas] Motor MRP de bancada: Kits + Insumos avulsos, saldo de reposição e romaneio
-│   ├── batch-ui.js             # [meta: ~380 linhas] Layout vertical top-down: Seletor 100%, Romaneio 100%, Despacho WhatsApp e Ações
-│   ├── history-state.js        # [meta: ~280 linhas] Lógica de compras (entradas), baixas de insumos/kits e estorno seguro
-│   ├── history-ui.js           # [meta: ~400 linhas] Interface de Histórico (Entradas vs Saídas) e modais de movimentação
-│   ├── config.js               # [meta: ~240 linhas] Parâmetros fiscais, régua semafórica, diagnóstico e Backup seguro (substituir vs mesclar)
-│   └── app.js                  # [meta: ~60 linhas]  Bootstrap Lótus, atalhos de teclado e listeners globais
+│   ├── state.js                # Estado global v1/v2 (itens, kits com saldo pronto, histórico compras/baixas)
+│   ├── ui-theme.js             # Motor de Temas (Escuro/Claro), 5 acentos (#f472b6 padrão) e Flor de Lótus SVG
+│   ├── ui.js                   # Navegação de abas (Calc, Insumos, Kits, Histórico, Config), badges e Toasts
+│   ├── modals.js               # Modais assíncronos baseados em Promise
+│   ├── calc.js                 # SSoT matemático de bancada + Calculadora Cockpit com barra de composição
+│   ├── sensitivity.js          # Grafo de dependências e motor do Raio-X de Sensibilidade
+│   ├── catalog-state.js        # CRUD de Insumos, busca NFD, paginação, ordenação e Lista de Compras WhatsApp
+│   ├── catalog-ui.js           # Tabela 100% largura, cards mobile, ações rápidas de estoque e modal
+│   ├── kits-core.js            # Snapshot BOM, capacidade produtiva, saldo físico e defasagem
+│   ├── kits-builder.js         # Construtor de Fichas Técnicas (BOM) e precificação widescreen
+│   ├── kits-ui.js              # Galeria de cards com duplo estoque (prontos vs montáveis) e montagem/baixa
+│   ├── history-state.js        # Lógica de compras (entradas), baixas de insumos/kits e estorno seguro
+│   ├── history-ui.js           # Interface de Histórico (Entradas vs Saídas)
+│   ├── history-modals.js       # Modais operacionais (Nova Compra, Baixa, Montar Kit c/ déficit e Baixar Kit)
+│   ├── backup-io.js            # Backup universal (LOTUS1: + JSON v1/v2), segurança e Safety Undo
+│   ├── updater-client.js       # Cliente de auto-update via GitHub Releases (Desktop + Android)
+│   ├── config.js               # Configurações (tributação, régua semafórica, diagnóstico e backup)
+│   ├── quick-menu.js           # Central Flutuante Ctrl+K (Calculadora Flutuante + Ações/Busca NFD)
+│   ├── workbench-intel.js      # Faixa de Pulso compacta, Presets de Comissão e Histórico de Custos
+│   └── app.js                  # Bootstrap Lótus, atalhos de teclado (Ctrl+K, Ctrl+1..5) e ciclo de vida
+├── scripts/
+│   ├── create_icon.ps1         # Gerador do ícone Flor de Lótus em tons de rosa (.png / .ico)
+│   └── generate_android_icons.ps1 # Gerador dos mipmaps do launcher Android
 └── electron/
-    ├── main.js                 # [meta: ~95 linhas]  Processo principal Desktop Windows e janela nativa Lótus
-    └── updater.js              # [meta: ~80 linhas]  Auto-Update silencioso via Velopack (GitHub Releases)
+    ├── main.js                 # Processo principal Desktop Windows e janela nativa Lótus
+    ├── preload.js              # Ponte IPC segura (backup e auto-update)
+    └── updater.js              # Auto-Update via GitHub Releases (electron-updater)
 ```
 
 ---

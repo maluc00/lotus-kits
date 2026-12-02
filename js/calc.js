@@ -177,15 +177,19 @@ function setCalcMargemPreset(pct) {
 }
 
 function applyPsychologicalPriceInCalc(ending) {
-    if (lastCalculatedSuggestedPrice <= 0) return;
-    const baseInt = Math.floor(lastCalculatedSuggestedPrice);
-    let rounded = baseInt + ending;
-    if (rounded < lastCalculatedSuggestedPrice) rounded += 1;
     const elPreco = document.getElementById('calc-preco');
+    const basePrice = calcMode === 'B'
+        ? lastCalculatedSuggestedPrice
+        : (Number(elPreco ? elPreco.value : 0) || 0);
+    if (basePrice <= 0) return;
+    const baseInt = Math.floor(basePrice);
+    let rounded = baseInt + ending;
+    if (rounded < basePrice) rounded += 1;
     if (elPreco) elPreco.value = rounded.toFixed(2);
     lastCalculatedSuggestedPrice = rounded;
-    setCalcMode('A');
-    showToast(`Preço ajustado para ${formatCurrency(rounded)}! Confira a nova margem.`, 'info');
+    if (calcMode === 'B') setCalcMode('A');
+    else runQuickCalc();
+    showToast(`Preço ajustado para ${formatCurrency(rounded)}!`, 'info');
 }
 
 function useDefaultTaxInCalc() {
@@ -308,6 +312,42 @@ function runQuickCalc() {
     const cardDeducSub = document.getElementById('calc-kpi-deducoes-sub');
     if (cardDeducVal) cardDeducVal.textContent = formatCurrency(totalDeducoes);
     if (cardDeducSub) cardDeducSub.textContent = `Imposto: ${formatCurrency(m.impostoReais)} | Com: ${formatCurrency(m.comissaoReais)}`;
+
+    // 5. Barra Visual Empilhada de Composição do Preço
+    const pvSafe = m.pv > 0 ? m.pv : 0;
+    const cmvPct = pvSafe > 0 ? Math.min(100, (m.cmv / pvSafe) * 100) : 0;
+    const impPctBar = pvSafe > 0 ? Math.min(Math.max(0, 100 - cmvPct), (m.impostoReais / pvSafe) * 100) : 0;
+    const comPctBar = pvSafe > 0 ? Math.min(Math.max(0, 100 - cmvPct - impPctBar), (m.comissaoReais / pvSafe) * 100) : 0;
+    const lucPctBar = pvSafe > 0 && m.lucro > 0 ? Math.max(0, 100 - cmvPct - impPctBar - comPctBar) : 0;
+
+    const barCmv = document.getElementById('calc-comp-cmv');
+    const barImp = document.getElementById('calc-comp-imp');
+    const barCom = document.getElementById('calc-comp-com');
+    const barLuc = document.getElementById('calc-comp-lucro');
+    const legendEl = document.getElementById('calc-comp-legend');
+
+    if (barCmv) barCmv.style.width = `${cmvPct.toFixed(1)}%`;
+    if (barImp) barImp.style.width = `${impPctBar.toFixed(1)}%`;
+    if (barCom) barCom.style.width = `${comPctBar.toFixed(1)}%`;
+    if (barLuc) barLuc.style.width = `${lucPctBar.toFixed(1)}%`;
+    if (legendEl) {
+        const dedPct = pvSafe > 0 ? ((totalDeducoes / pvSafe) * 100) : 0;
+        legendEl.textContent = `CMV ${cmvPct.toFixed(0)}% • Deduções ${dedPct.toFixed(0)}% • Lucro ${lucPctBar.toFixed(0)}%`;
+    }
+}
+
+function copyCalcPrice() {
+    const elPreco = document.getElementById('calc-preco');
+    const price = calcMode === 'B'
+        ? Math.max(0, Number(lastCalculatedSuggestedPrice) || 0)
+        : Math.max(0, Number(elPreco ? elPreco.value : 0) || 0);
+    if (price <= 0) return showToast('Informe um valor válido para copiar.', 'error');
+    const txt = formatCurrency(price);
+    if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => showToast(`Preço ${txt} copiado!`, 'info')).catch(() => showToast(`Preço: ${txt}`, 'info'));
+    } else {
+        showToast(`Preço: ${txt}`, 'info');
+    }
 }
 
 /**
@@ -358,28 +398,31 @@ async function saveSimulatedAsInsumo() {
  * Ponte de Fluxo: Cria um Kit diretamente dos valores simulados na Calculadora
  */
 function createKitFromQuickCalc() {
-    const elCusto = document.getElementById('calc-custo');
     const elPreco = document.getElementById('calc-preco');
     const elCom = document.getElementById('calc-comissao');
 
-    const custo = Math.max(0, Number(elCusto ? elCusto.value : 0) || 0);
-    const preco = Math.max(0, Number(elPreco ? elPreco.value : 0) || 0);
+    const preco = calcMode === 'B'
+        ? Math.max(0, Number(lastCalculatedSuggestedPrice) || 0)
+        : Math.max(0, Number(elPreco ? elPreco.value : 0) || 0);
     const com = Math.max(0, Number(elCom ? elCom.value : 0) || 0);
 
     switchTab('kits');
     if (typeof openKitBuilderModal === 'function') {
         openKitBuilderModal();
-        const kitPreco = document.getElementById('kit-preco-venda');
-        const kitCom = document.getElementById('kit-comissao-val');
+        const kitPreco = document.getElementById('kit-preco-venda') || document.getElementById('kit-preco');
+        const kitCom = document.getElementById('kit-comissao-val') || document.getElementById('kit-comissao');
         const kitExtra = document.getElementById('kit-custo-extra');
 
         if (kitPreco) kitPreco.value = preco.toFixed(2);
         if (kitCom) kitCom.value = com;
-        if (kitExtra && custo > 0) kitExtra.value = custo.toFixed(2);
+        if (kitExtra) kitExtra.value = '0.00';
 
+        if (typeof setKitComissaoType === 'function') {
+            setKitComissaoType(calcComissaoType);
+        }
         if (typeof calculateKitBuilderPreview === 'function') {
             calculateKitBuilderPreview();
         }
     }
-    showToast('Valores da simulação transferidos para o novo Kit.', 'success');
+    showToast(`Preço (${formatCurrency(preco)}) e comissão transferidos! Adicione os insumos da ficha técnica.`, 'success');
 }

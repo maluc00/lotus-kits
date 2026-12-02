@@ -1,7 +1,7 @@
 /**
- * EMPACOTADOR & VALIDADOR DE GOVERNANÇA — SISTEMA LÓTUS (ARGON RUNTIME)
- * 1. Valida o Hard Limit de 500 linhas por módulo (AGENTS.md).
- * 2. Remove monólitos legados obsoletos (js/kits.js, js/batch.js).
+ * EMPACOTADOR, SINCRONIZADOR DE VERSÃO & VALIDADOR DE GOVERNANÇA — SISTEMA LÓTUS
+ * 1. Sincroniza versão SemVer (package.json -> updater-client.js, index.html, build.gradle).
+ * 2. Valida o Hard Limit de 500 linhas por módulo (AGENTS.md).
  * 3. Sincroniza diretório www/ (Capacitor Android) e gera dist/index_standalone.html.
  */
 const fs = require('fs');
@@ -10,14 +10,42 @@ const path = require('path');
 const rootDir = __dirname;
 const HARD_LINE_LIMIT = 500;
 
-// Remove arquivos monolíticos antigos caso ainda existam no disco
-['js/kits.js', 'js/batch.js', 'js/catalog.js'].forEach(legacyRel => {
+// Remove arquivos monolíticos/extintos caso ainda existam no disco
+['js/kits.js', 'js/batch.js', 'js/catalog.js', 'js/batch-core.js', 'js/batch-ui.js'].forEach(legacyRel => {
     const legacyPath = path.join(rootDir, legacyRel);
     if (fs.existsSync(legacyPath)) {
         fs.unlinkSync(legacyPath);
         console.log(`[Governança Lótus] Monólito legado removido: ${legacyRel}`);
     }
 });
+
+// 0. Sincronização automática de versão SemVer a partir do package.json
+const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+const appVersion = String(pkg.version || '1.1.0').trim();
+const verParts = appVersion.split('.').map(n => parseInt(n, 10) || 0);
+const versionCode = (verParts[0] || 0) * 10000 + (verParts[1] || 0) * 100 + (verParts[2] || 0);
+
+const updaterClientPath = path.join(rootDir, 'js', 'updater-client.js');
+if (fs.existsSync(updaterClientPath)) {
+    const uc = fs.readFileSync(updaterClientPath, 'utf8');
+    const ucNext = uc.replace(/const LOTUS_CURRENT_VERSION = '[^']+';/, `const LOTUS_CURRENT_VERSION = '${appVersion}';`);
+    if (ucNext !== uc) fs.writeFileSync(updaterClientPath, ucNext, 'utf8');
+}
+
+const indexPath = path.join(rootDir, 'index.html');
+if (fs.existsSync(indexPath)) {
+    const idx = fs.readFileSync(indexPath, 'utf8');
+    const idxNext = idx.replace(/(id="app-current-version-label"[^>]*>)v[^<]+(<)/, `$1v${appVersion}$2`);
+    if (idxNext !== idx) fs.writeFileSync(indexPath, idxNext, 'utf8');
+}
+
+const gradlePath = path.join(rootDir, 'android', 'app', 'build.gradle');
+if (fs.existsSync(gradlePath)) {
+    let gr = fs.readFileSync(gradlePath, 'utf8');
+    gr = gr.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
+    gr = gr.replace(/versionName\s+"[^"]+"/, `versionName "${appVersion}"`);
+    fs.writeFileSync(gradlePath, gr, 'utf8');
+}
 
 const scripts = [
     'js/state.js',
@@ -31,11 +59,14 @@ const scripts = [
     'js/kits-core.js',
     'js/kits-builder.js',
     'js/kits-ui.js',
-    'js/batch-core.js',
-    'js/batch-ui.js',
     'js/history-state.js',
     'js/history-ui.js',
+    'js/history-modals.js',
+    'js/backup-io.js',
+    'js/updater-client.js',
     'js/config.js',
+    'js/quick-menu.js',
+    'js/workbench-intel.js',
     'js/app.js'
 ];
 
@@ -45,11 +76,12 @@ const filesToAudit = [
     'css/styles.css',
     ...scripts,
     'electron/main.js',
+    'electron/preload.js',
     'electron/updater.js'
 ];
 
 console.log('\n================================================================');
-console.log(' AUDITORIA DE GOVERNANÇA MODULAR — SISTEMA LÓTUS (TETO: 500 L)');
+console.log(` AUDITORIA DE GOVERNANÇA MODULAR — LÓTUS v${appVersion} (code ${versionCode})`);
 console.log('================================================================');
 
 let hasViolation = false;
@@ -69,7 +101,7 @@ if (hasViolation) {
 }
 
 // 1. Gera dist/index_standalone.html
-let html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+let html = fs.readFileSync(indexPath, 'utf8');
 const css = fs.readFileSync(path.join(rootDir, 'css', 'styles.css'), 'utf8');
 html = html.replace('<link rel="stylesheet" href="css/styles.css">', `<style>\n${css}\n</style>`);
 
@@ -96,7 +128,7 @@ const androidPublicDir = path.join(rootDir, 'android', 'app', 'src', 'main', 'as
         ['index.html', 'icon.svg', 'manifest.json', 'css/styles.css', ...scripts].forEach(rel => {
             fs.copyFileSync(path.join(rootDir, rel), path.join(targetDir, rel));
         });
-        ['js/kits.js', 'js/batch.js', 'js/catalog.js'].forEach(oldRel => {
+        ['js/kits.js', 'js/batch.js', 'js/catalog.js', 'js/batch-core.js', 'js/batch-ui.js'].forEach(oldRel => {
             const p = path.join(targetDir, oldRel);
             if (fs.existsSync(p)) fs.unlinkSync(p);
         });

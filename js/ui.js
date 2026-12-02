@@ -10,9 +10,8 @@ const tabTitles = {
     calc: 'Calculadora de Bancada',
     itens: 'Catálogo de Insumos',
     kits: 'Construtor de Kits',
-    lotes: 'Planejador de Lotes',
     historico: 'Histórico de Movimentações',
-    config: 'Parâmetros & Aparência'
+    config: 'Configurações'
 };
 
 /**
@@ -52,9 +51,18 @@ function switchTab(tabId) {
         subTitle.textContent = tabTitles[tabId] || '';
     }
 
+    const mobCfgBtn = document.getElementById('nav-mob-header-config');
+    if (mobCfgBtn) {
+        mobCfgBtn.className = tabId === 'config'
+            ? 'btn-press relative min-w-[40px] min-h-[40px] rounded-xl bg-lotus-soft border text-lotus-accent flex items-center justify-center transition'
+            : 'btn-press relative min-w-[40px] min-h-[40px] rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center transition';
+    }
+
     // Gatilhos de renderização por aba
-    if (tabId === 'calc' && typeof runQuickCalc === 'function') {
-        runQuickCalc();
+    if (tabId === 'calc') {
+        if (typeof runQuickCalc === 'function') runQuickCalc();
+        if (typeof renderWorkbenchPulse === 'function') renderWorkbenchPulse();
+        if (typeof renderCommissionPresetsUI === 'function') renderCommissionPresetsUI();
     }
     if (tabId === 'itens' && typeof renderItensList === 'function') {
         renderItensList();
@@ -64,10 +72,8 @@ function switchTab(tabId) {
         if (typeof renderDraftKitTable === 'function') renderDraftKitTable();
         if (typeof updateKitPreview === 'function') updateKitPreview();
         if (typeof renderKitTargetMarginButtons === 'function') renderKitTargetMarginButtons();
+        if (typeof renderCommissionPresetsUI === 'function') renderCommissionPresetsUI();
         if (typeof renderKitsCards === 'function') renderKitsCards();
-    }
-    if (tabId === 'lotes' && typeof renderBatchPlanner === 'function') {
-        renderBatchPlanner();
     }
     if (tabId === 'historico' && typeof renderHistoryView === 'function') {
         renderHistoryView();
@@ -88,7 +94,9 @@ function switchTab(tabId) {
  * Alias de compatibilidade para botão de tema no header/sidebar
  */
 function toggleTheme() {
-    if (typeof cycleLotusMode === 'function') {
+    if (typeof cycleLotusBaseMode === 'function') {
+        cycleLotusBaseMode();
+    } else if (typeof cycleLotusMode === 'function') {
         cycleLotusMode();
     }
 }
@@ -145,7 +153,8 @@ function refreshAllViews() {
     if (typeof updateKitPreview === 'function') updateKitPreview();
     if (typeof renderKitTargetMarginButtons === 'function') renderKitTargetMarginButtons();
     if (typeof renderKitsCards === 'function') renderKitsCards();
-    if (typeof renderBatchPlanner === 'function') renderBatchPlanner();
+    if (typeof renderWorkbenchPulse === 'function') renderWorkbenchPulse();
+    if (typeof renderCommissionPresetsUI === 'function') renderCommissionPresetsUI();
     if (typeof renderHistoryView === 'function') renderHistoryView();
     if (typeof renderDatabaseDiagnostics === 'function') renderDatabaseDiagnostics();
 }
@@ -162,8 +171,25 @@ function triggerHaptic(pattern = 15) {
 /**
  * Sistema de Notificações Toast
  */
-function showToast(message, type = 'success') {
+function showToast(message, type = 'success', options = null) {
     triggerHaptic(type === 'error' ? [30, 40, 30] : 15);
+
+    const hasUndo = Boolean(options && typeof options.onUndo === 'function');
+    if (typeof window !== 'undefined') {
+        if (hasUndo) {
+            let consumed = false;
+            window.__lastToastUndo = () => {
+                if (consumed) return;
+                consumed = true;
+                window.__lastToastUndo = null;
+                options.onUndo();
+            };
+        } else {
+            window.__lastToastUndo = null;
+        }
+    }
+
+    const duration = hasUndo ? 6000 : 3200;
 
     let container = document.getElementById('toast-container');
     if (!container) {
@@ -177,7 +203,7 @@ function showToast(message, type = 'success') {
             window.__lotusToastTimer = setTimeout(() => {
                 singleToast.classList.add('hidden');
                 singleToast.classList.remove('flex');
-            }, 3200);
+            }, duration);
             return;
         }
         return;
@@ -191,12 +217,27 @@ function showToast(message, type = 'success') {
     };
 
     const iconName = type === 'error' ? 'alert-octagon' : (type === 'info' ? 'sparkles' : 'check-circle-2');
+    const undoBtnHtml = hasUndo
+        ? `<button type="button" data-toast-undo class="btn-press px-2.5 py-1 rounded-lg bg-lotus-accent text-white text-[11px] font-bold shrink-0">Desfazer</button>`
+        : '';
 
     toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-xl text-xs font-medium text-white transition-all duration-200 animate-fade-in ${colors[type] || colors.success}`;
     toast.innerHTML = `
         <i data-lucide="${iconName}" class="w-4 h-4 shrink-0"></i>
         <span class="text-slate-100 flex-1 leading-tight">${escapeHtml(message)}</span>
+        ${undoBtnHtml}
     `;
+
+    if (hasUndo && typeof toast.querySelector === 'function') {
+        const undoBtn = toast.querySelector('[data-toast-undo]');
+        if (undoBtn) {
+            undoBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (window.__lastToastUndo) window.__lastToastUndo();
+                toast.remove();
+            });
+        }
+    }
 
     container.appendChild(toast);
     if (window.lucide) window.lucide.createIcons();
@@ -204,5 +245,5 @@ function showToast(message, type = 'success') {
     setTimeout(() => {
         toast.classList.add('opacity-0', 'translate-x-2');
         setTimeout(() => toast.remove(), 250);
-    }, 3200);
+    }, duration);
 }

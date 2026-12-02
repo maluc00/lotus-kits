@@ -40,6 +40,23 @@ function renderKitsCards() {
         return;
     }
 
+    if (filtered.length === 0) {
+        container.innerHTML = `
+            <div class="text-center py-12 px-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-400 space-y-3">
+                <i data-lucide="search-x" class="w-10 h-10 mx-auto opacity-50"></i>
+                <div>
+                    <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">Nenhum kit encontrado com este filtro</p>
+                    <p class="text-xs text-slate-500 mt-0.5">Tente limpar a busca ou selecionar todas as faixas de margem.</p>
+                </div>
+                <button type="button" onclick="document.getElementById('filter-kit-search').value = ''; document.getElementById('filter-kit-status').value = 'todas'; renderKitsCards();" class="btn-press px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition">
+                    Limpar Filtros
+                </button>
+            </div>
+        `;
+        if (window.lucide) window.lucide.createIcons();
+        return;
+    }
+
     container.innerHTML = `
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             ${filtered.map(kit => {
@@ -123,21 +140,16 @@ function renderKitsCards() {
                             </div>
                         </div>
 
-                        <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1.5">
-                            <button type="button" onclick="addKitToBatchPlanner('${kit.id}')" class="btn-press py-1.5 px-3 rounded-xl bg-lotus-soft border text-lotus-accent hover:bg-lotus-accent hover:text-white text-xs font-semibold flex items-center gap-1.5 transition" title="Adicionar este kit ao Planejador de Lotes">
-                                <i data-lucide="clipboard-plus" class="w-3.5 h-3.5"></i> + Lote
+                        <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-1.5">
+                            <button type="button" onclick="duplicateKit('${kit.id}')" class="btn-press p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-600 dark:text-slate-300 text-xs font-semibold flex items-center gap-1 transition" title="Duplicar Kit (Criar Variação)" aria-label="Duplicar Kit">
+                                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
                             </button>
-                            <div class="flex items-center gap-1.5">
-                                <button type="button" onclick="duplicateKit('${kit.id}')" class="btn-press p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-600 dark:text-slate-300 text-xs font-semibold flex items-center gap-1 transition" title="Duplicar Kit (Criar Variação)" aria-label="Duplicar Kit">
-                                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                                </button>
-                                <button type="button" onclick="openKitBuilderModal('${kit.id}')" class="btn-press p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-600 dark:text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition" aria-label="Editar Kit">
-                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i> Editar
-                                </button>
-                                <button type="button" onclick="deleteKit('${kit.id}')" class="btn-press p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-500/10 text-rose-500 text-xs font-semibold transition" title="Excluir Kit" aria-label="Excluir Kit">
-                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                </button>
-                            </div>
+                            <button type="button" onclick="openKitBuilderModal('${kit.id}')" class="btn-press px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-600 dark:text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition" aria-label="Editar Kit">
+                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i> Editar
+                            </button>
+                            <button type="button" onclick="deleteKit('${kit.id}')" class="btn-press p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-500/10 text-rose-500 text-xs font-semibold transition" title="Excluir Kit" aria-label="Excluir Kit">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
                         </div>
                     </div>
                 `;
@@ -162,34 +174,20 @@ function deleteKit(id) {
         `Excluir Kit "${kit.nome}"?`,
         'Esta ação removerá permanentemente o kit e sua ficha técnica congelada.',
         () => {
+            const removedIdx = appState.kits.findIndex(k => k.id === id);
+            const snapshot = JSON.parse(JSON.stringify(kit));
             appState.kits = appState.kits.filter(k => k.id !== id);
             saveState(true);
             renderKitsCards();
-            if (typeof renderBatchPlanner === 'function') renderBatchPlanner();
-            showToast('Kit removido com sucesso.', 'info');
+            showToast(`Kit "${snapshot.nome}" removido.`, 'info', {
+                onUndo: () => {
+                    appState.kits.splice(Math.min(removedIdx, appState.kits.length), 0, snapshot);
+                    saveState(true);
+                    if (typeof refreshAllViews === 'function') refreshAllViews();
+                    showToast(`Kit "${snapshot.nome}" restaurado!`);
+                }
+            });
             return true;
         }
     );
-}
-
-/**
- * Ponte de Fluxo: Envia o Kit selecionado diretamente para o Planejador de Lotes
- */
-function addKitToBatchPlanner(kitId) {
-    const kit = appState.kits.find(k => k.id === kitId);
-    if (!kit) return;
-
-    if (typeof getBatchState === 'function') {
-        const lote = getBatchState();
-        lote.quantidades_kits = lote.quantidades_kits || {};
-        const current = parseInt(lote.quantidades_kits[kitId], 10) || 0;
-        lote.quantidades_kits[kitId] = current + 1;
-        saveState(false);
-    }
-
-    switchTab('lotes');
-    if (typeof renderBatchPlanner === 'function') {
-        renderBatchPlanner();
-    }
-    showToast(`"${kit.nome}" adicionado ao Lote (+1 un).`, 'success');
 }

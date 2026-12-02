@@ -155,6 +155,9 @@ function openSensitivityModal(report) {
             return;
         }
 
+        container.classList.remove('max-w-md');
+        container.classList.add('max-w-2xl');
+
         const isIncrease = report.custoCatalogoNovo > report.custoCatalogoAntigo;
         const diffSign = isIncrease ? '+' : '';
         const downgradedCount = report.affectedKits.filter(k => k.caiuDeFaixa).length;
@@ -238,5 +241,31 @@ function resolveSensitivityAction(actionType) {
     const checks = Array.from(document.querySelectorAll('input[name="sens-kit-check"]:checked'));
     const selectedIds = checks.map(c => c.value);
     closePromptModal({ action: actionType, selectedIds });
+}
+
+/**
+ * Processa em fila os relatórios de sensibilidade gerados por compras ou edições em lote
+ */
+async function runSensitivityQueue(reports = []) {
+    if (!Array.isArray(reports) || reports.length === 0) return;
+
+    for (const report of reports) {
+        const decision = await openSensitivityModal(report);
+        if (!decision) continue;
+
+        if (decision.action === 'update_snapshots') {
+            const count = applyMassSnapshotUpdate(report, decision.selectedIds, false);
+            if (typeof showToast === 'function') {
+                showToast(`Custos congelados atualizados em ${count} kit(s) para "${report.itemNome}"!`);
+            }
+        } else if (decision.action === 'update_both') {
+            const count = applyMassSnapshotUpdate(report, decision.selectedIds, true);
+            if (typeof showToast === 'function') {
+                showToast(`Custos e preços sugeridos aplicados em ${count} kit(s) para "${report.itemNome}"!`);
+            }
+        } else if (typeof showToast === 'function') {
+            showToast(`Custo de "${report.itemNome}" atualizado no catálogo (snapshots mantidos congelados).`, 'info');
+        }
+    }
 }
 

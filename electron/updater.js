@@ -1,78 +1,119 @@
 /**
- * MÓDULO DE AUTO-UPDATE SILENCIOSO — SISTEMA LÓTUS (VELOPACK + GITHUB RELEASES)
- * Gerencia eventos de ciclo de vida de instalação/atualização Windows (.exe)
- * e busca silenciosa de deltas em background preservando integralmente o localStorage.
+ * ============================================================================
+ * MÓDULO DE AUTO-UPDATE DESKTOP — SISTEMA LÓTUS (ELECTRON-UPDATER + GITHUB)
+ * Substitui o antigo stub Velopack pelo updater oficial do electron-builder.
+ * Preserva integralmente %APPDATA% e localStorage durante atualizações.
+ * Arquivo: electron/updater.js (< 150 linhas)
+ * ============================================================================
  */
+const { app } = require('electron');
 
-const REPO_RELEASES_URL = 'https://github.com/maluc00/lotus-kits/releases/latest/download';
-
-let velopackModule = null;
+let autoUpdater = null;
 try {
-    // Carrega o runtime nativo Velopack caso instalado no pacote de distribuição
-    velopackModule = require('velopack');
+    ({ autoUpdater } = require('electron-updater'));
 } catch (err) {
-    velopackModule = null;
+    autoUpdater = null;
 }
 
-/**
- * Deve ser invocado no início absoluto do processo main.js antes de app.whenReady().
- * Intercepta flags de instalação/desinstalação/atualização rápida do Velopack.
- */
-function handleVelopackStartupEvents() {
-    if (!velopackModule || !velopackModule.VelopackApp) return false;
-    try {
-        velopackModule.VelopackApp.build().run();
-        return true;
-    } catch (err) {
-        console.warn('[Lótus Updater] Execução em modo desenvolvimento ou portátil:', err.message);
-        return false;
+let updaterWindow = null;
+let lastDownloadedVersion = null;
+let updaterInitialized = false;
+
+function emitStatus(payload) {
+    if (updaterWindow && !updaterWindow.isDestroyed()) {
+        updaterWindow.webContents.send('lotus:update-status', payload);
     }
 }
 
-/**
- * Verifica, baixa deltas em background e agenda o swap binário para o próximo reinício
- * sem interromper o trabalho de bancada nem tocar na pasta %APPDATA% (localStorage intacto).
- */
-async function checkForSilentUpdates(mainWindow, customReleaseUrl) {
-    if (!velopackModule || !velopackModule.UpdateManager) {
-        return { status: 'UNAVAILABLE', reason: 'Runtime portátil ou ambiente de desenvolvimento' };
+function initDesktopUpdater(mainWindow) {
+    updaterWindow = mainWindow;
+    if (!autoUpdater || updaterInitialized) return false;
+    updaterInitialized = true;
+
+    autoUpdater.autoDownload = true;
+    autoUpdater.autoInstallOnAppQuit = true;
+
+    autoUpdater.on('checking-for-update', () => {
+        emitStatus({ status: 'checking' });
+    });
+
+    autoUpdater.on('update-available', (info) => {
+        emitStatus({
+            status: 'available',
+            version: info?.version || '',
+            notes: info?.releaseNotes || ''
+        });
+    });
+
+    autoUpdater.on('update-not-available', (info) => {
+        emitStatus({
+            status: 'up-to-date',
+            version: info?.version || app.getVersion()
+        });
+    });
+
+    autoUpdater.on('download-progress', (progress) => {
+        emitStatus({
+            status: 'progress',
+            percent: Number(progress?.percent || 0)
+        });
+    });
+
+    autoUpdater.on('update-downloaded', (info) => {
+        lastDownloadedVersion = info?.version || '';
+        emitStatus({
+            status: 'downloaded',
+            version: lastDownloadedVersion
+        });
+    });
+
+    autoUpdater.on('error', (err) => {
+        emitStatus({
+            status: 'error',
+            error: err?.message || 'Erro ao verificar atualização'
+        });
+    });
+
+    return true;
+}
+
+async function checkForDesktopUpdates() {
+    if (!app.isPackaged) {
+        return { status: 'DEV_MODE', version: app.getVersion() };
+    }
+    if (process.env.PORTABLE_EXECUTABLE_DIR) {
+        return { status: 'PORTABLE_MODE', version: app.getVersion() };
+    }
+    if (!autoUpdater) {
+        return { status: 'UNAVAILABLE', version: app.getVersion() };
+    }
+    if (lastDownloadedVersion) {
+        return { status: 'DOWNLOADED', version: lastDownloadedVersion };
     }
 
-    const feedUrl = customReleaseUrl || process.env.LOTUS_UPDATE_URL || REPO_RELEASES_URL;
-
     try {
-        const manager = new velopackModule.UpdateManager(feedUrl);
-        if (!manager.isInstalled()) {
-            return { status: 'PORTABLE_MODE' };
+        const res = await autoUpdater.checkForUpdates();
+        const remoteVer = res?.updateInfo?.version;
+        if (remoteVer && remoteVer !== app.getVersion()) {
+            return { status: 'AVAILABLE', version: remoteVer };
         }
-
-        const updateInfo = await manager.checkForUpdatesAsync();
-        if (!updateInfo) {
-            return { status: 'UP_TO_DATE' };
-        }
-
-        // Faz o download silencioso do pacote delta (.nupkg) em background
-        await manager.downloadUpdatesAsync(updateInfo);
-
-        // Notifica discretamente a janela de renderização se estiver ativa
-        if (mainWindow && !mainWindow.isDestroyed()) {
-            const targetVer = updateInfo.TargetFullRelease ? updateInfo.TargetFullRelease.Version : 'nova versão';
-            mainWindow.webContents.executeJavaScript(
-                `if (typeof showToast === 'function') { showToast('Atualização Lótus (${targetVer}) baixada! Será aplicada ao reiniciar.', 'info'); }`
-            ).catch(() => {});
-        }
-
-        // Agenda a aplicação automática quando o usuário fechar o aplicativo
-        manager.waitExitThenApplyUpdates(updateInfo, true, false);
-        return { status: 'DOWNLOADED_PENDING_RESTART', updateInfo };
+        return { status: 'UP_TO_DATE', version: app.getVersion() };
     } catch (err) {
-        console.warn('[Lótus Updater] Falha silenciosa ao checar atualizações:', err.message);
+        console.warn('[Lótus Updater] Falha ao checar atualizações:', err.message);
         return { status: 'ERROR', error: err.message };
     }
 }
 
-module.exports = {
-    handleVelopackStartupEvents,
-    checkForSilentUpdates
-};
+function quitAndInstallUpdate() {
+    if (!autoUpdater || !lastDownloadedVersion) return false;
+    setImmediate(() => {
+        autoUpdater.quitAndInstall(false, true);
+    });
+    return true;
+}
 
+module.exports = {
+    initDesktopUpdater,
+    checkForDesktopUpdates,
+    quitAndInstallUpdate
+};

@@ -37,8 +37,11 @@ function openKitBuilderModal(kitId = null) {
         resetKitDraft();
     }
 
+    const searchInput = document.getElementById('kit-search-insumo');
+    if (searchInput) searchInput.value = '';
+
     setKitComissaoType(kitComissaoType);
-    populateKitInsumosSelect();
+    populateKitInsumosSelect('');
     renderDraftKitTable();
     renderKitTargetMarginButtons();
     updateKitPreview();
@@ -75,7 +78,7 @@ function resetKitDraft() {
     updateKitPreview();
 }
 
-function populateKitInsumosSelect() {
+function populateKitInsumosSelect(searchTerm = '') {
     const select = document.getElementById('kit-select-insumo');
     if (!select) return;
 
@@ -84,8 +87,19 @@ function populateKitInsumosSelect() {
         return;
     }
 
+    const norm = typeof normalizeSearch === 'function' ? normalizeSearch : (s => String(s || '').toLowerCase().trim());
+    const term = norm(searchTerm);
+    const filtered = term
+        ? appState.itens.filter(i => norm(i.nome).includes(term) || norm(i.categoria).includes(term))
+        : appState.itens;
+
+    if (filtered.length === 0) {
+        select.innerHTML = `<option value="">Nenhum insumo encontrado para "${escapeHtml(searchTerm)}"</option>`;
+        return;
+    }
+
     const groups = {};
-    appState.itens.forEach(item => {
+    filtered.forEach(item => {
         const cat = item.categoria || 'Outro';
         if (!groups[cat]) groups[cat] = [];
         groups[cat].push(item);
@@ -98,7 +112,12 @@ function populateKitInsumosSelect() {
         return `<optgroup label="${escapeHtml(cat)}">${options}</optgroup>`;
     }).join('');
 
-    select.innerHTML = `<option value="">Selecione um insumo do catálogo...</option>` + groupsHtml;
+    if (term) {
+        select.innerHTML = groupsHtml;
+        select.value = filtered[0].id;
+    } else {
+        select.innerHTML = `<option value="">Selecione um insumo do catálogo...</option>` + groupsHtml;
+    }
 }
 
 function renderKitTargetMarginButtons() {
@@ -153,6 +172,11 @@ function addInsumoToDraftKit() {
     }
 
     if (qtyInput) qtyInput.value = '1';
+    const searchInput = document.getElementById('kit-search-insumo');
+    if (searchInput && searchInput.value) {
+        searchInput.value = '';
+        populateKitInsumosSelect('');
+    }
     if (select) select.value = '';
 
     renderDraftKitTable();
@@ -352,7 +376,6 @@ function saveKit() {
     saveState(true);
     closeKitBuilderModal();
     renderKitsCards();
-    if (typeof renderBatchPlanner === 'function') renderBatchPlanner();
 }
 
 function duplicateKit(kitId) {
@@ -367,7 +390,6 @@ function duplicateKit(kitId) {
     appState.kits.unshift(copy);
     saveState(true);
     renderKitsCards();
-    if (typeof renderBatchPlanner === 'function') renderBatchPlanner();
     showToast(`Kit "${orig.nome}" duplicado com sucesso!`, 'success');
 }
 
