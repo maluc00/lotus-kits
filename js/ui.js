@@ -81,6 +81,7 @@ function switchTab(tabId) {
         else if (typeof renderClientesShell === 'function') renderClientesShell();
     }
     if (tabId === 'calc') {
+        if (typeof initCalcCockpitUI === 'function') initCalcCockpitUI();
         if (typeof runQuickCalc === 'function') runQuickCalc();
         if (typeof renderCommissionPresetsUI === 'function') renderCommissionPresetsUI();
     }
@@ -179,6 +180,7 @@ function refreshAllViews() {
         if (typeof renderClientesView === 'function') renderClientesView();
         else if (typeof renderClientesShell === 'function') renderClientesShell();
     } else if (cur === 'calc') {
+        if (typeof initCalcCockpitUI === 'function') initCalcCockpitUI();
         if (typeof runQuickCalc === 'function') runQuickCalc();
         if (typeof renderCommissionPresetsUI === 'function') renderCommissionPresetsUI();
     } else if (cur === 'itens' && typeof renderItensList === 'function') {

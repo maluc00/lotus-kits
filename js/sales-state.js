@@ -136,7 +136,8 @@ function registrarVenda(payload = {}) {
 
     const tipoComissao = payload.tipo_comissao === 'fixo' ? 'fixo' : 'percentual';
     const valCom = Math.max(0, Number(payload.valor_comissao) || 0);
-    const comissaoTotal = Number((tipoComissao === 'percentual' ? valorTotal * (valCom / 100) : valCom).toFixed(2));
+    const taxaFixa = Math.max(0, Number(payload.taxa_fixa) || 0);
+    const comissaoTotal = Number(((tipoComissao === 'percentual' ? valorTotal * (valCom / 100) : valCom) + taxaFixa).toFixed(2));
     const lucroLiquido = Number((valorTotal - cmvRound - impostoTotal - comissaoTotal).toFixed(2));
     const margemReal = valorTotal > 0 ? Number(((lucroLiquido / valorTotal) * 100).toFixed(2)) : 0;
 
@@ -154,6 +155,7 @@ function registrarVenda(payload = {}) {
         canal: payload.canal || 'Balcão 0%',
         tipo_comissao: tipoComissao,
         valor_comissao: valCom,
+        taxa_fixa: taxaFixa,
         aliquota_imposto: impPct,
         tipo_desconto: tipoDesconto,
         desconto,

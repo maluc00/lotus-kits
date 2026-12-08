@@ -101,8 +101,12 @@ O sistema de aparência do **Lótus** é persistido no `localStorage` sob a chav
 │   ├── ui.js                   # Navegação de abas, badges globais e Toasts
 │   ├── ui-list.js              # Paginador, ordenação tabular, drawer lateral, debounce e prefs UI
 │   ├── modals.js               # Modais assíncronos baseados em Promise
-│   ├── calc.js                 # SSoT matemático de bancada + Calculadora Cockpit com barra de composição
-│   ├── calc-tools.js           # Comparador de canais, simulador de desconto máximo e meta de lucro
+│   ├── calc.js                 # SSoT matemático puro de bancada (margem, lucro alvo, markup, break-even, parcelas e atacado)
+│   ├── calc-channels.js        # Canais de venda configuráveis (% + R$ fixo) e taxas de parcelamento
+│   ├── calc-ui.js              # Controlador do Cockpit (Simples/Avançado, carga de itens/kits, DRE e round-trip)
+│   ├── calc-tools.js           # Comparador de canais, desconto %/R$, meta + estoque e controlador avançado
+│   ├── calc-advanced.js        # Parcelamento 1x–12x, Atacado/Combos e Comparador de Cenários A vs. B
+│   ├── calc-strategy.js        # Sandbox de Kit Rápido e Auditoria/Reajuste de Preços do Portfólio
 │   ├── sensitivity.js          # Grafo de dependências e motor do Raio-X de Sensibilidade
 │   ├── catalog-state.js        # CRUD de Insumos, busca NFD, ajuste em lote +/- e Lista de Compras WhatsApp
 │   ├── catalog-ui.js           # Tabela 100% largura, barra pendente +/- e cards mobile
@@ -176,3 +180,4 @@ O sistema de aparência do **Lótus** é persistido no `localStorage` sob a chav
    - **Tabelas de Preço Diferenciadas:** Faixas automáticas Varejo vs. Atacado/Revenda por quantidade mínima.
    - **Metas Mensais:** Acompanhamento visual de meta de faturamento e lucro líquido diretamente no Dashboard.
 4. **Roadmap UX v3 (Escala & Clareza):** plano faseado F0–F5 e backlog de achados em `ROADMAP_UX_V3.md`.
+5. **Roadmap da Calculadora (2 Camadas):** plano por frentes (`Simples | Avançado`, Canais reais e Estratégico) em `ROADMAP_CALCULADORA.md`.

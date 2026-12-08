@@ -167,6 +167,7 @@ function renderKitPortfolioCard(kit) {
                 <div class="flex items-center gap-1.5">
                     <button type="button" onclick="openMontarKitModal('${kit.id}')" class="lotus-btn-secondary"><i data-lucide="hammer" class="w-3.5 h-3.5 text-emerald-500"></i> Montar</button>
                     ${typeof buildLotusOverflowMenu === 'function' ? buildLotusOverflowMenu('kit-menu-' + kit.id, [
+                        { label: 'Simular na Calc', icon: 'calculator', onclick: `loadKitIntoQuickCalc('${kit.id}')` },
                         { label: 'Foto de Referência', icon: 'camera', onclick: `pickPhotoForEntity('kit', '${kit.id}')` },
                         { label: 'Editar Kit', icon: 'pencil', onclick: `openKitBuilderModal('${kit.id}')` },
                         { label: 'Duplicar', icon: 'copy', onclick: `duplicateKit('${kit.id}')` },

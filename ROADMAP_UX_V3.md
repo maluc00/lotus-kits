@@ -211,3 +211,9 @@ Ao concluir cada fase (`F0` a `F5`), validar obrigatoriamente antes de versionar
 - [ ] **Conferência Visual Multi-Tema & Responsiva:** Validar **Tema Escuro**, **Tema Claro** e **Viewport Mobile (`375px` / `390px`)** nas telas alteradas e nos drawers/menus `⋯`.
 - [ ] **Teste de Carga Sintética (Fases 0, 2, 3 e 4):** Validar fluidez de busca, ordenação e renderização com massa sintética de **500 clientes**, **5.000 vendas** e **1.000 insumos**.
 - [ ] **Gate Humano (`AGENTS.md` §6):** Apresentar resumo, propor bump SemVer e aguardar autorização explícita antes de commitar ou publicar tag no GitHub.
+
+---
+
+## 7. Extensão Paralela — Calculadora Renovada
+
+A evolução dedicada da **Calculadora de Bancada** (arquitetura em 2 camadas `Simples | Avançado` dividida nas Frentes 1, 2 e 3) está documentada em [`ROADMAP_CALCULADORA.md`](ROADMAP_CALCULADORA.md).

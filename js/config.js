@@ -18,6 +18,7 @@ function loadConfigForm() {
 
     renderDatabaseDiagnostics();
     if (typeof renderCategoriesConfigCard === 'function') renderCategoriesConfigCard();
+    if (typeof renderChannelsConfigCard === 'function') renderChannelsConfigCard();
     if (typeof syncLotusThemeControlsUI === 'function') syncLotusThemeControlsUI();
     if (typeof syncCurrentVersionBadges === 'function') syncCurrentVersionBadges();
 }

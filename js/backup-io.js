@@ -74,7 +74,7 @@ async function saveOrShareTextFile({ filename, content, mimeType = 'application/
 
 function buildLotusBackupPayload(exportedAtIso = new Date().toISOString()) {
     return {
-        ...appState,
+        ...appState, config: JSON.parse(JSON.stringify(appState.config || {})),
         last_backup_export: exportedAtIso,
         lotus_theme: typeof lotusThemeState !== 'undefined' ? lotusThemeState : undefined,
         lotus_meta: {
@@ -325,7 +325,9 @@ function aplicarImportacao(parsed, modo = 'substituir', skipSafetySave = false) 
                 critica: Number(parsed.config?.faixas_margem?.critica ?? DEFAULT_CONFIG.faixas_margem.critica),
                 atencao: Number(parsed.config?.faixas_margem?.atencao ?? DEFAULT_CONFIG.faixas_margem.atencao),
                 ideal: Number(parsed.config?.faixas_margem?.ideal ?? DEFAULT_CONFIG.faixas_margem.ideal)
-            }
+            },
+            canais_venda: Array.isArray(parsed.config?.canais_venda) ? parsed.config.canais_venda : undefined,
+            parcelamento_taxas: Array.isArray(parsed.config?.parcelamento_taxas) ? parsed.config.parcelamento_taxas : undefined
         };
         const normFn = typeof normalizeCatalogItem === 'function' ? normalizeCatalogItem : (i => ({ ...i }));
         const normCli = typeof normalizeClientRecord === 'function' ? normalizeClientRecord : (c => ({ ...c }));
@@ -340,6 +342,7 @@ function aplicarImportacao(parsed, modo = 'substituir', skipSafetySave = false) 
         appState.historico_baixas = Array.isArray(parsed.historico_baixas) ? parsed.historico_baixas : [];
         appState.last_backup_export = parsed.last_backup_export || new Date().toISOString();
         if (typeof ensureCategoriesInitialized === 'function') ensureCategoriesInitialized();
+        if (typeof ensureChannelsInitialized === 'function') ensureChannelsInitialized();
 
         if (parsed.lotus_theme && typeof lotusThemeState !== 'undefined') {
             lotusThemeState = { ...lotusThemeState, ...parsed.lotus_theme };
@@ -432,6 +435,7 @@ function aplicarImportacao(parsed, modo = 'substituir', skipSafetySave = false) 
             if (c && c.nome && !catNames.has(norm(c.nome))) { appState.categorias.push({ ...c }); catNames.add(norm(c.nome)); }
         });
         if (typeof ensureCategoriesInitialized === 'function') ensureCategoriesInitialized();
+        if (typeof ensureChannelsInitialized === 'function') ensureChannelsInitialized();
 
         if (parsed.lotus_photos && typeof importPhotosFromBackupPayload === 'function') importPhotosFromBackupPayload(parsed.lotus_photos, 'mesclar');
         saveState(true);

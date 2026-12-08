@@ -27,6 +27,7 @@ function _buildPortfolioOverflowForEntry(tipo, entry) {
     if (tipo === 'kit') {
         return buildLotusOverflowMenu('kit-menu-' + entry.id, [
             { label: 'Detalhes Visuais', icon: 'eye', onclick: `openPortfolioQuickPreview('kit', '${entry.id}')` },
+            { label: 'Simular na Calc', icon: 'calculator', onclick: `loadKitIntoQuickCalc('${entry.id}')` },
             { label: 'Montar Bancada', icon: 'hammer', onclick: `openMontarKitModal('${entry.id}')` },
             { label: 'Editar Kit', icon: 'pencil', onclick: `openKitBuilderModal('${entry.id}')` },
             { label: 'Duplicar', icon: 'copy', onclick: `duplicateKit('${entry.id}')` },
@@ -293,6 +294,7 @@ function openPortfolioQuickPreview(tipo, id) {
             ${detailsHtml}
             <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <button type="button" onclick="closePromptModal(null)" class="lotus-btn-ghost">Fechar</button>
+                <button type="button" onclick="closePromptModal(null);${isKit ? `loadKitIntoQuickCalc('${entry.id}')` : `loadItemIntoQuickCalc('${entry.id}')`}" class="lotus-btn-secondary"><i data-lucide="calculator" class="w-3.5 h-3.5 text-lotus-accent"></i> Simular</button>
                 <button type="button" onclick="closePromptModal(null);${isKit ? `openKitBuilderModal('${entry.id}')` : `openInsumoModal('${entry.id}')`}" class="lotus-btn-secondary"><i data-lucide="pencil" class="w-3.5 h-3.5"></i> Editar</button>
                 ${(isKit || entry.vendavel_avulso) ? `<button type="button" onclick="closePromptModal(null);openNovaVendaModal({ tipo: '${isKit ? 'kit' : 'avulso'}', ref_id: '${entry.id}' })" class="lotus-btn-primary"><i data-lucide="receipt" class="w-3.5 h-3.5"></i> Vender Agora</button>` : ''}
             </div>

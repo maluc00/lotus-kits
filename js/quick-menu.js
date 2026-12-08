@@ -186,6 +186,8 @@ function loadItemIntoPopupCalc(encodedRef) {
         valCom = Number(item.valor_comissao || 0);
     }
 
+    const sel = document.getElementById('pop-calc-load-item');
+    if (sel) sel.value = encodedRef;
     const custoEl = document.getElementById('pop-calc-custo');
     const precoEl = document.getElementById('pop-calc-preco');
     const comEl = document.getElementById('pop-calc-comissao');
@@ -212,23 +214,28 @@ function resetPopupCalc() {
 }
 
 function transferPopupCalcToCockpit() {
+    const loadedRef = document.getElementById('pop-calc-load-item')?.value || '';
     const custo = Number(document.getElementById('pop-calc-custo')?.value || 0);
     const imp = Number(document.getElementById('pop-calc-imposto')?.value || appState.config.aliquota_imposto);
     const com = Number(document.getElementById('pop-calc-comissao')?.value || 0);
     const preco = popupCalcMode === 'B' ? lastPopupSuggestedPrice : Number(document.getElementById('pop-calc-preco')?.value || 0);
 
+    closeQuickMenu();
+    if (typeof switchTab === 'function') switchTab('calc');
+    if (loadedRef.includes(':') && typeof loadEntityIntoQuickCalc === 'function') loadEntityIntoQuickCalc(loadedRef);
+    else if (typeof clearCalcLoadedContext === 'function') clearCalcLoadedContext(false);
+
+    const extraNow = typeof getCalcExtraCostValue === 'function' ? getCalcExtraCostValue() : 0;
     const elCusto = document.getElementById('calc-custo');
     const elPreco = document.getElementById('calc-preco');
     const elImp = document.getElementById('calc-imposto');
     const elCom = document.getElementById('calc-comissao');
-    if (elCusto) elCusto.value = custo.toFixed(2);
+    if (elCusto) elCusto.value = Math.max(0, custo - extraNow).toFixed(2);
     if (elPreco && preco > 0) elPreco.value = Number(preco).toFixed(2);
     if (elImp) elImp.value = String(imp);
     if (elCom) elCom.value = String(com);
     if (typeof setCalcComissaoType === 'function') setCalcComissaoType(popupComissaoType);
-    closeQuickMenu();
-    if (typeof switchTab === 'function') switchTab('calc');
-    if (typeof setCalcMode === 'function') setCalcMode('A');
+    if (typeof setCalcMode === 'function') setCalcMode('A', { skipTransfer: true });
 }
 
 function applyPopupPsychPrice(ending) {

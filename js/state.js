@@ -247,7 +247,9 @@ function loadState() {
                     critica: Number(parsed?.config?.faixas_margem?.critica ?? DEFAULT_CONFIG.faixas_margem.critica),
                     atencao: Number(parsed?.config?.faixas_margem?.atencao ?? DEFAULT_CONFIG.faixas_margem.atencao),
                     ideal: Number(parsed?.config?.faixas_margem?.ideal ?? DEFAULT_CONFIG.faixas_margem.ideal)
-                }
+                },
+                canais_venda: Array.isArray(parsed?.config?.canais_venda) ? parsed.config.canais_venda : undefined,
+                parcelamento_taxas: Array.isArray(parsed?.config?.parcelamento_taxas) ? parsed.config.parcelamento_taxas : undefined
             };
             appState.categorias = Array.isArray(parsed?.categorias) ? parsed.categorias : [];
             appState.itens = Array.isArray(parsed?.itens) ? parsed.itens.map(normalizeCatalogItem) : [];
@@ -277,9 +279,8 @@ function loadState() {
         loadDemoData(false);
     }
 
-    if (typeof ensureCategoriesInitialized === 'function') {
-        ensureCategoriesInitialized();
-    }
+    if (typeof ensureCategoriesInitialized === 'function') ensureCategoriesInitialized();
+    if (typeof ensureChannelsInitialized === 'function') ensureChannelsInitialized();
     if (typeof initLotusTheme === 'function') {
         initLotusTheme();
     }
@@ -323,6 +324,7 @@ function loadDemoData(notify = true) {
     appState.historico_compras = JSON.parse(JSON.stringify(DEMO_DATA.historico_compras || []));
     appState.historico_baixas = JSON.parse(JSON.stringify(DEMO_DATA.historico_baixas || []));
     if (typeof ensureCategoriesInitialized === 'function') ensureCategoriesInitialized();
+    if (typeof ensureChannelsInitialized === 'function') ensureChannelsInitialized();
     saveState(true);
     if (typeof refreshAllViews === 'function') {
         refreshAllViews();

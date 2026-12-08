@@ -8,6 +8,7 @@
 var draftVendaItens = []; // [{ tipo: 'kit'|'avulso', ref_id, nome, unidade, quantidade, preco_unitario }]
 var draftVendaComissaoType = 'percentual';
 var draftVendaDescontoType = 'fixo'; // 'fixo' | 'percentual'
+var draftVendaTaxaFixa = 0;
 
 function buildSaleModalShell() {
     const bd = document.getElementById('sale-modal-backdrop');
@@ -45,7 +46,7 @@ function buildSaleModalShell() {
                 <div class="lg:col-span-5 bg-slate-50 dark:bg-slate-950/60 p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between space-y-4 text-xs">
                     <div class="space-y-3">
                         <div class="flex items-center justify-between"><h4 class="font-bold uppercase tracking-wider text-slate-400">Canal &amp; Pagamento</h4><div id="venda-preview-badge"></div></div>
-                        <div class="flex flex-wrap gap-1">${COMMISSION_PRESETS.map(p => `<button type="button" onclick="applyVendaCanalPreset('${escapeHtml(p.label)}', '${p.tipo}', ${p.valor})" class="btn-press px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold">${escapeHtml(p.label)}</button>`).join('')}</div>
+                        <div class="flex flex-wrap gap-1">${(typeof getSalesChannels === 'function' ? getSalesChannels() : COMMISSION_PRESETS).map(p => `<button type="button" onclick="applyVendaCanalPreset('${escapeHtml(p.label)}', '${p.tipo}', ${Number(p.valor) || 0}, ${Math.max(0, Number(p.taxa_fixa) || 0)})" class="btn-press px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold">${escapeHtml(p.label)}</button>`).join('')}</div>
                         <div class="grid grid-cols-2 gap-2">
                             <div><div class="flex justify-between mb-1"><label class="text-slate-400">Comissão (<span id="venda-com-unit">%</span>)</label><button type="button" onclick="toggleVendaComissaoType()" class="text-[10px] font-bold text-lotus-accent">Alternar %/R$</button></div><input type="number" id="venda-comissao-val" value="0" min="0" step="0.1" oninput="updateVendaPreview()" class="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 font-bold"></div>
                             <div><div class="flex justify-between mb-1"><label class="text-slate-400">Desconto (<span id="venda-desc-unit">R$</span>)</label><button type="button" onclick="toggleVendaDescontoType()" class="text-[10px] font-bold text-lotus-accent">Alternar R$/%</button></div><input type="number" id="venda-desconto" value="0" min="0" step="0.01" oninput="updateVendaPreview()" class="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 font-bold"></div>
@@ -86,6 +87,7 @@ function openNovaVendaModal(prefill = null) {
     draftVendaItens = [];
     draftVendaComissaoType = 'percentual';
     draftVendaDescontoType = 'fixo';
+    draftVendaTaxaFixa = 0;
     if (prefill && prefill.ref_id) addRefToDraftVenda(prefill.tipo === 'kit' ? 'kit' : 'avulso', prefill.ref_id);
     const bd = buildSaleModalShell();
     if (!bd) return;
@@ -217,12 +219,13 @@ function removeDraftVendaItem(idx) {
     renderDraftVendaItems();
 }
 
-function applyVendaCanalPreset(label, tipo, valor) {
+function applyVendaCanalPreset(label, tipo, valor, taxaFixa = 0) {
     const canalEl = document.getElementById('venda-canal-nome');
     const comEl = document.getElementById('venda-comissao-val');
     if (canalEl) canalEl.value = label;
     if (comEl) comEl.value = String(valor);
     draftVendaComissaoType = tipo === 'fixo' ? 'fixo' : 'percentual';
+    draftVendaTaxaFixa = Math.max(0, Number(taxaFixa) || 0);
     const unitEl = document.getElementById('venda-com-unit');
     if (unitEl) unitEl.textContent = draftVendaComissaoType === 'percentual' ? '%' : 'R$';
     updateVendaPreview();
@@ -230,6 +233,7 @@ function applyVendaCanalPreset(label, tipo, valor) {
 
 function toggleVendaComissaoType() {
     draftVendaComissaoType = draftVendaComissaoType === 'percentual' ? 'fixo' : 'percentual';
+    draftVendaTaxaFixa = 0;
     const unitEl = document.getElementById('venda-com-unit');
     if (unitEl) unitEl.textContent = draftVendaComissaoType === 'percentual' ? '%' : 'R$';
     updateVendaPreview();
@@ -279,7 +283,7 @@ function updateVendaPreview() {
     const desc = _computeDraftVendaDiscount(bruto);
     const total = Math.max(0, bruto - desc);
     const comVal = Math.max(0, Number(document.getElementById('venda-comissao-val')?.value || 0));
-    const m = calculateKitMetrics({ precoVenda: total, cmvInsumos: cmv, custoExtra: 0, tipoComissao: draftVendaComissaoType, valorComissao: comVal });
+    const m = calculateKitMetrics({ precoVenda: total, cmvInsumos: cmv, custoExtra: 0, tipoComissao: draftVendaComissaoType, valorComissao: comVal, taxaFixa: draftVendaTaxaFixa });
 
     const totEl = document.getElementById('venda-prev-total');
     const custEl = document.getElementById('venda-prev-custos');
@@ -339,6 +343,7 @@ function salvarNovaVenda() {
             canal: document.getElementById('venda-canal-nome')?.value || 'Balcão 0%',
             tipo_comissao: draftVendaComissaoType,
             valor_comissao: Number(document.getElementById('venda-comissao-val')?.value || 0),
+            taxa_fixa: draftVendaTaxaFixa,
             tipo_desconto: draftVendaDescontoType,
             desconto_valor: Number(document.getElementById('venda-desconto')?.value || 0),
             desconto: _computeDraftVendaDiscount(draftVendaItens.reduce((acc, d) => acc + (d.quantidade * d.preco_unitario), 0)),

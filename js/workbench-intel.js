@@ -83,22 +83,26 @@ function renderWorkbenchPulse() {
 }
 
 function renderCommissionPresetsUI() {
-    const renderChips = (target) => COMMISSION_PRESETS.map(p =>
-        `<button type="button" onclick="applyCommissionPreset('${target}', '${p.tipo}', ${p.valor})" class="btn-press px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-lotus-soft hover:text-lotus-accent text-[11px] font-semibold text-slate-500 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700 transition whitespace-nowrap">${escapeHtml(p.label)}</button>`
-    ).join('');
+    const channels = typeof getSalesChannels === 'function' ? getSalesChannels() : COMMISSION_PRESETS;
+    const renderChips = (target) => channels.map(p => {
+        const fixo = Math.max(0, Number(p.taxa_fixa) || 0);
+        return `<button type="button" onclick="applyCommissionPreset('${target}', '${p.tipo || 'percentual'}', ${Number(p.valor) || 0}, ${fixo})" class="btn-press px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-lotus-soft hover:text-lotus-accent text-[11px] font-semibold text-slate-500 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700 transition whitespace-nowrap">${escapeHtml(p.label)}</button>`;
+    }).join('');
 
     const calcEl = document.getElementById('calc-commission-presets');
-    if (calcEl) calcEl.innerHTML = renderChips('calc');
+    if (calcEl) calcEl.innerHTML = renderChips('calc') + `<button type="button" onclick="if(typeof openChannelsManagerModal==='function') openChannelsManagerModal()" class="btn-press px-2 py-1 rounded-lg text-[11px] font-semibold text-lotus-accent hover:bg-lotus-soft transition whitespace-nowrap" title="Configurar canais e taxas"><i data-lucide="settings-2" class="w-3 h-3 inline mr-0.5"></i>Gerenciar</button>`;
     const kitEl = document.getElementById('kit-commission-presets');
     if (kitEl) kitEl.innerHTML = renderChips('kit');
     const popEl = document.getElementById('pop-commission-presets');
     if (popEl) popEl.innerHTML = renderChips('popup');
+    if (window.lucide) window.lucide.createIcons();
 }
 
-function applyCommissionPreset(target, tipo, valor) {
+function applyCommissionPreset(target, tipo, valor, taxaFixa = 0) {
     if (target === 'calc') {
         const inp = document.getElementById('calc-comissao');
         if (inp) inp.value = String(valor);
+        if (typeof setCalcTaxaFixa === 'function') setCalcTaxaFixa(taxaFixa);
         if (typeof setCalcComissaoType === 'function') setCalcComissaoType(tipo);
         else if (typeof runQuickCalc === 'function') runQuickCalc();
     } else if (target === 'kit') {
