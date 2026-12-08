@@ -140,7 +140,7 @@ function refreshGlobalIndicators() {
     const sideIdeal = document.getElementById('sidebar-ideal-display');
     if (sideIdeal) sideIdeal.textContent = `${f.atencao}% a ${f.ideal}%`;
 
-    const lowStockCount = appState.itens.filter(i => Number(i.estoque_atual ?? 0) <= Number(i.estoque_minimo ?? 5)).length;
+    const lowStockCount = appState.itens.filter(i => typeof isLowStock === 'function' ? isLowStock(i) : (Number(i.estoque_minimo ?? 5) > 0 && Number(i.estoque_atual ?? 0) <= Number(i.estoque_minimo ?? 5))).length;
     const badgeItens = document.getElementById('badge-count-itens');
     if (badgeItens) {
         badgeItens.textContent = appState.itens.length;
@@ -363,4 +363,40 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     document.addEventListener('keydown', (e) => {
         if (e && e.key === 'Escape') closeAllLotusMenus();
     });
+}
+
+function openMobileActionSheet() {
+    if (typeof document === 'undefined') return false;
+    const bd = document.getElementById('mobile-action-sheet-backdrop');
+    if (!bd) return false;
+    const itemBtn = (icon, label, sub, onclick) => `
+        <button type="button" onclick="closeMobileActionSheet(); ${onclick}" class="btn-press w-full min-h-[48px] flex items-center gap-3 px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 hover:border-lotus-accent border border-slate-200/70 dark:border-slate-800 text-left transition">
+            <div class="w-9 h-9 rounded-xl bg-lotus-soft border flex items-center justify-center text-lotus-accent shrink-0"><i data-lucide="${icon}" class="w-4 h-4"></i></div>
+            <div class="min-w-0 flex-1"><strong class="block text-xs font-bold text-slate-900 dark:text-white">${label}</strong><span class="block text-[11px] text-slate-400 truncate">${sub}</span></div>
+        </button>`;
+    bd.innerHTML = `
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md p-4 space-y-2.5 shadow-2xl animate-modal-in">
+            <div class="flex items-center justify-between pb-1">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Ações Rápidas</span>
+                <button type="button" onclick="closeMobileActionSheet()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-white" aria-label="Fechar"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            ${itemBtn('receipt', 'Nova Venda', 'Registrar pedido multi-item', 'openNovaVendaModal()')}
+            ${itemBtn('shopping-bag', 'Nova Compra', 'Entrada de insumos no estoque', 'openNovaCompraModal()')}
+            ${itemBtn('user-plus', 'Novo Cliente', 'Cadastrar cliente no CRM', 'openClientModal()')}
+            ${itemBtn('calculator', 'Calculadora & Busca', 'Abrir calculadora flutuante (Ctrl+K)', "openQuickMenu('calc')")}
+        </div>`;
+    bd.classList.remove('hidden');
+    bd.classList.add('flex');
+    if (typeof window !== 'undefined' && window.lucide) window.lucide.createIcons();
+    return true;
+}
+
+function closeMobileActionSheet() {
+    if (typeof document === 'undefined') return false;
+    const bd = document.getElementById('mobile-action-sheet-backdrop');
+    if (!bd) return false;
+    bd.classList.add('hidden');
+    bd.classList.remove('flex');
+    bd.innerHTML = '';
+    return true;
 }

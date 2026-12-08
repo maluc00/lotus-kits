@@ -1,6 +1,6 @@
 # Plano de Refatoração UI/UX & Hierarquia de Cliques — Lótus v2.0
 
-> **Status do Repositório:** Etapas 1–4 implementadas localmente (não comitadas; `origin/main` permanece na tag `v1.2.0`).  
+> **Status do Repositório:** Concluído e lançado na `v2.0.0` (refinado na `v2.1.0`). Sucessor: `ROADMAP_UX_V3.md`.
 > **Objetivo deste Documento:** Servir como roteiro cirúrgico pronto para execução na próxima interação, eliminando ruído visual, competição de botões e desconexões no fluxo de cliques antes da validação final e do lançamento da **`v2.0.0`** no GitHub.  
 > **Restrições Invioláveis (`AGENTS.md`):** Stack 100% Vanilla JS + Tailwind v3, zero diálogos nativos (`alert`/`prompt`/`confirm`), reatividade cirúrgica no DOM (sem perda de foco) e **teto rígido de 500 linhas por arquivo** (gatilho obrigatório de fatiamento em **450 linhas**).
 

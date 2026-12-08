@@ -296,6 +296,11 @@ function estornarBaixa(baixaId) {
             const kit = appState.kits.find(k => k.id === kp.kit_id);
             if (kit) kit.estoque_pronto = Number(kit.estoque_pronto || 0) + (Number(kp.quantidade) || 0);
         });
+    } else if (baixa.tipo === 'ajuste_estoque') {
+        const catItem = appState.itens.find(i => i.id === baixa.item_id);
+        if (catItem) {
+            catItem.estoque_atual = Math.max(0, Number(((Number(catItem.estoque_atual) || 0) - Number(baixa.delta || 0)).toFixed(2)));
+        }
     }
 
     baixa.estornado = true;

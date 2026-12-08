@@ -8,6 +8,11 @@
 const PORTFOLIO_VIEW_KEY = 'lotus_portfolio_view';
 var portfolioTypeFilter = 'todos'; // 'todos' | 'kits' | 'avulsos'
 var portfolioCategoryFilter = 'Todas';
+var portfolioPage = 1;
+var portfolioPageSize = typeof getLotusUiPref === 'function' ? (Number(getLotusUiPref('portfolio_page_size', 25)) || 25) : 25;
+var portfolioSortField = typeof getLotusUiPref === 'function' ? getLotusUiPref('portfolio_sort_field', 'nome') : 'nome';
+var portfolioSortDir = typeof getLotusUiPref === 'function' ? getLotusUiPref('portfolio_sort_dir', 'asc') : 'asc';
+var _lastPortfolioFilterSig = '';
 var portfolioViewMode = (function () {
     try {
         const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(PORTFOLIO_VIEW_KEY) : null;
@@ -26,13 +31,44 @@ function syncPortfolioViewButtonsUI() {
 
 function setPortfolioViewMode(mode) {
     portfolioViewMode = ['cards', 'list', 'gallery'].includes(mode) ? mode : 'cards';
+    portfolioPage = 1;
     try { if (typeof localStorage !== 'undefined') localStorage.setItem(PORTFOLIO_VIEW_KEY, portfolioViewMode); } catch (e) {}
     syncPortfolioViewButtonsUI();
     renderKitsCards();
 }
 
+function setPortfolioPage(page) {
+    portfolioPage = Math.max(1, Number(page) || 1);
+    renderKitsCards();
+}
+
+function setPortfolioPageSize(size) {
+    const parsed = Number(size);
+    portfolioPageSize = [25, 50, 100].includes(parsed) ? parsed : 25;
+    portfolioPage = 1;
+    if (typeof setLotusUiPref === 'function') setLotusUiPref('portfolio_page_size', portfolioPageSize);
+    renderKitsCards();
+}
+
+function togglePortfolioSort(field) {
+    if (!field) return;
+    if (portfolioSortField === field) {
+        portfolioSortDir = portfolioSortDir === 'asc' ? 'desc' : 'asc';
+    } else {
+        portfolioSortField = field;
+        portfolioSortDir = (field === 'nome' || field === 'categoria') ? 'asc' : 'desc';
+    }
+    portfolioPage = 1;
+    if (typeof setLotusUiPref === 'function') {
+        setLotusUiPref('portfolio_sort_field', portfolioSortField);
+        setLotusUiPref('portfolio_sort_dir', portfolioSortDir);
+    }
+    renderKitsCards();
+}
+
 function setPortfolioCategoryFilter(cat) {
     portfolioCategoryFilter = String(cat || 'Todas');
+    portfolioPage = 1;
     const sel = document.getElementById('filter-kit-category');
     if (sel) sel.value = portfolioCategoryFilter;
     renderKitsCards();
@@ -45,12 +81,14 @@ function resetPortfolioFilters() {
     if (s) s.value = '';
     if (st) st.value = 'todas';
     portfolioCategoryFilter = 'Todas';
+    portfolioPage = 1;
     if (c) c.value = 'Todas';
     setPortfolioTypeFilter('todos');
 }
 
 function setPortfolioTypeFilter(type) {
     portfolioTypeFilter = ['kits', 'avulsos'].includes(type) ? type : 'todos';
+    portfolioPage = 1;
     const activeCls = 'btn-press px-3.5 py-1.5 rounded-lg text-xs font-bold bg-lotus-accent text-white shadow-sm transition';
     const idleCls = 'btn-press px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition';
     ['todos', 'kits', 'avulsos'].forEach(key => {
@@ -145,8 +183,7 @@ function renderSingleProductCard(item) {
         ? getItemSaleMetrics(item)
         : calculateKitMetrics({ precoVenda: item.preco_venda || 0, cmvInsumos: item.custo || 0, tipoComissao: item.tipo_comissao || 'percentual', valorComissao: item.valor_comissao || 0 });
     const estAtual = Number(item.estoque_atual ?? 0);
-    const estMin = Number(item.estoque_minimo ?? 5);
-    const isLow = estAtual <= estMin;
+    const isLow = typeof isLowStock === 'function' ? isLowStock(item) : (Number(item.estoque_minimo ?? 5) > 0 && estAtual <= Number(item.estoque_minimo ?? 5));
     const unit = item.unidade || 'un';
     const usage = typeof getItemUsageCount === 'function' ? getItemUsageCount(item.id) : 0;
 
@@ -275,6 +312,10 @@ function renderKitsCards() {
         return;
     }
 
+    const curSig = `${search}|${status}|${portfolioCategoryFilter}|${portfolioTypeFilter}`;
+    if (_lastPortfolioFilterSig && _lastPortfolioFilterSig !== curSig) portfolioPage = 1;
+    _lastPortfolioFilterSig = curSig;
+
     const totalShown = filteredKits.length + filteredAvulsos.length;
     const summaryHtml = `
         <div class="lotus-summary-strip mb-3">
@@ -285,13 +326,33 @@ function renderKitsCards() {
             ${catKey ? `<span class="text-slate-300 dark:text-slate-700">•</span><span>Categoria: <strong>${escapeHtml(portfolioCategoryFilter)}</strong></span>` : ''}
         </div>`;
 
+    let entries = typeof _buildPortfolioEntriesList === 'function'
+        ? _buildPortfolioEntriesList(filteredKits, filteredAvulsos)
+        : [...filteredKits.map(k => ({ tipo: 'kit', raw: k, nome: k.nome })), ...filteredAvulsos.map(a => ({ tipo: 'avulso', raw: a, nome: a.nome }))];
+    if (typeof _sortPortfolioEntries === 'function') entries = _sortPortfolioEntries(entries);
+
+    const totalItems = entries.length;
+    const totalPages = Math.max(1, Math.ceil(totalItems / portfolioPageSize));
+    if (portfolioPage > totalPages) portfolioPage = totalPages;
+    if (portfolioPage < 1) portfolioPage = 1;
+    const startIdx = (portfolioPage - 1) * portfolioPageSize;
+    const endIdx = Math.min(startIdx + portfolioPageSize, totalItems);
+    const pagedEntries = entries.slice(startIdx, endIdx);
+
+    const pagerHtml = typeof buildLotusPager === 'function' ? buildLotusPager({
+        currentPage: portfolioPage, totalPages, totalItems, startIdx, endIdx, pageSize: portfolioPageSize,
+        pageSizes: [25, 50, 100], itemLabel: 'itens do portfólio',
+        onPageChangeExpr: 'setPortfolioPage', onPageSizeChangeExpr: 'setPortfolioPageSize'
+    }) : '';
+
     let bodyHtml = '';
     if (portfolioViewMode === 'list' && typeof renderPortfolioListView === 'function') {
-        bodyHtml = renderPortfolioListView(filteredKits, filteredAvulsos);
+        bodyHtml = renderPortfolioListView(pagedEntries, pagerHtml);
     } else if (portfolioViewMode === 'gallery' && typeof renderPortfolioGalleryView === 'function') {
-        bodyHtml = renderPortfolioGalleryView(filteredKits, filteredAvulsos);
+        bodyHtml = renderPortfolioGalleryView(pagedEntries, pagerHtml);
     } else {
-        bodyHtml = `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">${filteredKits.map(renderKitPortfolioCard).join('')}${filteredAvulsos.map(renderSingleProductCard).join('')}</div>`;
+        const cardsHtml = pagedEntries.map(e => e.tipo === 'kit' ? renderKitPortfolioCard(e.raw) : renderSingleProductCard(e.raw)).join('');
+        bodyHtml = `<div class="space-y-4"><div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">${cardsHtml}</div><div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">${pagerHtml}</div></div>`;
     }
     container.innerHTML = `${summaryHtml}${bodyHtml}`;
     if (window.lucide) window.lucide.createIcons();

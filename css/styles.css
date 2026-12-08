@@ -327,6 +327,37 @@ html.dark[data-lotus-mode="dark"] .lotus-select option {
 }
 
 /* ==========================================================================
+   DRAWER LATERAL & CABEÇALHO ORDENÁVEL (UX v3)
+   ========================================================================== */
+@keyframes drawerIn {
+    from { opacity: 0; transform: translateX(24px); }
+    to { opacity: 1; transform: translateX(0); }
+}
+.animate-drawer-in {
+    animation: drawerIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.lotus-drawer-panel {
+    background-color: var(--lotus-bg-surface);
+    color: var(--lotus-text-primary);
+}
+.lotus-sort-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    width: 100%;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--lotus-text-muted);
+    transition: color 0.14s ease;
+}
+.lotus-sort-btn:hover,
+.lotus-sort-btn.is-active {
+    color: var(--lotus-accent);
+}
+
+/* ==========================================================================
    FOLHA DE IMPRESSÃO A4 (Ordem de Produção & Separação de Lote)
    ========================================================================== */
 @media print {

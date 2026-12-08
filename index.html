@@ -7,10 +7,9 @@
     <title>Lótus | Precificação, Produtos, Estoque &amp; CRM</title>
     <link rel="icon" href="icon.svg" type="image/svg+xml">
     <link rel="manifest" href="manifest.json">
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="vendor/tailwindcss-3.4.17.js"></script>
     <script>tailwind.config = { darkMode: 'class', theme: { extend: { fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] } } } };</script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="vendor/lucide-0.511.0.min.js"></script>
     <link rel="stylesheet" href="css/styles.css">
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen min-h-[100dvh] flex flex-col md:flex-row transition-colors duration-200">
@@ -31,11 +30,11 @@
         </div>
         <nav class="flex-1 p-3.5 space-y-1 overflow-y-auto">
             <button onclick="switchTab('dashboard')" id="nav-desk-dashboard" class="nav-btn-desk w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all"><i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i><span>Dashboard</span></button>
-            <button onclick="switchTab('calc')" id="nav-desk-calc" class="nav-btn-desk w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all"><i data-lucide="calculator" class="w-4 h-4 shrink-0"></i><span>Calculadora</span></button>
             <button onclick="switchTab('historico')" id="nav-desk-historico" class="nav-btn-desk w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all"><i data-lucide="receipt" class="w-4 h-4 shrink-0"></i><span>Vendas &amp; Fluxo</span></button>
             <button onclick="switchTab('kits')" id="nav-desk-kits" class="nav-btn-desk w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all"><i data-lucide="boxes" class="w-4 h-4 shrink-0"></i><div class="flex-1 flex items-center justify-between min-w-0"><span class="truncate">Produtos &amp; Kits</span><span id="badge-count-kits" class="text-xs px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">0</span></div></button>
             <button onclick="switchTab('itens')" id="nav-desk-itens" class="nav-btn-desk w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all"><i data-lucide="package" class="w-4 h-4 shrink-0"></i><div class="flex-1 flex items-center justify-between min-w-0"><span class="truncate">Estoque &amp; Insumos</span><div class="flex items-center gap-1.5 shrink-0"><span id="low-stock-nav-dot" class="hidden w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span><span id="badge-count-itens" class="text-xs px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">0</span></div></div></button>
             <button onclick="switchTab('clientes')" id="nav-desk-clientes" class="nav-btn-desk w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all"><i data-lucide="users" class="w-4 h-4 shrink-0"></i><div class="flex-1 flex items-center justify-between min-w-0"><span class="truncate">Clientes</span><span id="badge-count-clientes" class="text-xs px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">0</span></div></button>
+            <button onclick="switchTab('calc')" id="nav-desk-calc" class="nav-btn-desk w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all"><i data-lucide="calculator" class="w-4 h-4 shrink-0"></i><span>Calculadora</span></button>
         </nav>
         <div class="mt-auto p-3.5 border-t border-slate-200 dark:border-slate-800">
             <button onclick="switchTab('config')" id="nav-desk-config" class="nav-btn-desk w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all"><i data-lucide="settings" class="w-4 h-4 shrink-0"></i><span class="truncate">Configurações</span><span id="update-nav-dot" class="hidden w-2 h-2 rounded-full bg-emerald-500 animate-pulse ml-auto shrink-0" title="Nova versão disponível"></span></button>
@@ -132,11 +131,11 @@
                 </div>
 
                 <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
-                    <div class="relative flex-1 min-w-0"><i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i><input type="text" id="catalog-search" oninput="handleCatalogSearch(this.value)" placeholder="Buscar item por nome..." class="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs focus-lotus"></div>
+                    <div class="relative flex-1 min-w-0"><i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i><input type="text" id="catalog-search" oninput="handleCatalogSearchDebounced(this.value)" placeholder="Buscar item por nome, marca ou categoria..." class="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs focus-lotus"></div>
                     <div class="flex flex-wrap items-center gap-2">
                         <button type="button" id="btn-toggle-critical-stock" onclick="toggleCatalogCriticalStockFilter()" class="lotus-btn-secondary" title="Filtrar insumos com estoque abaixo do mínimo"><i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-amber-500"></i><span id="label-critical-stock-count">Crítico</span></button>
-                        <select id="catalog-category-filter" onchange="handleCategoryFilter(this.value)" class="lotus-select"><option value="Todas">Todas as Categorias</option><option value="VENDAVEL_AVULSO">Apenas Venda Avulsa</option><option value="Produto">Produto</option><option value="Embalagem">Embalagem</option><option value="Brinde">Brinde</option><option value="Etiqueta">Etiqueta</option><option value="Outro">Outro</option></select>
-                        <select id="catalog-sort" onchange="handleCatalogSort(this.value)" class="lotus-select"><option value="nome-asc">Nome (A-Z)</option><option value="nome-desc">Nome (Z-A)</option><option value="custo-desc">Maior Custo</option><option value="custo-asc">Menor Custo</option><option value="estoque-asc">Menor Estoque</option><option value="estoque-desc">Maior Estoque</option></select>
+                        <select id="catalog-category-filter" onchange="handleCategoryFilter(this.value)" class="lotus-select"><option value="Todas">Todas as Categorias</option><option value="VENDAVEL_AVULSO">Apenas Venda Avulsa</option><option value="SEM_USO_KITS">Sem uso em kits</option><option value="Produto">Produto</option><option value="Embalagem">Embalagem</option><option value="Brinde">Brinde</option><option value="Etiqueta">Etiqueta</option><option value="Outro">Outro</option></select>
+                        <select id="catalog-supplier-filter" onchange="setCatalogSupplierFilter(this.value)" class="lotus-select" aria-label="Filtrar por fornecedor"><option value="Todos">Todos Fornecedores</option></select>
                     </div>
                 </div>
 
@@ -192,26 +191,49 @@
 
                 <div id="history-summary-slot" class="hidden"></div>
 
-                <div id="history-toolbar" class="bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-                    <div class="relative flex-1 min-w-0">
-                        <i data-lucide="search" class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
-                        <input type="text" id="history-search-input" oninput="handleHistorySearch(this.value)" placeholder="Buscar vendas por cliente, item ou método..." class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs focus-lotus" aria-label="Buscar no histórico">
-                    </div>
-                    <div id="history-vendas-filters" class="flex flex-wrap items-center gap-2 shrink-0">
-                        <div id="sale-status-pills" class="inline-flex p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
-                            <button type="button" data-sale-status="todas" onclick="setSaleStatusFilter('todas')" class="btn-press px-3 py-1.5 rounded-lg font-semibold bg-lotus-accent text-white shadow-sm">Todas</button>
-                            <button type="button" data-sale-status="pago" onclick="setSaleStatusFilter('pago')" class="btn-press px-3 py-1.5 rounded-lg font-semibold text-slate-500 dark:text-slate-400">Pagas</button>
-                            <button type="button" data-sale-status="pendente" onclick="setSaleStatusFilter('pendente')" class="btn-press px-3 py-1.5 rounded-lg font-semibold text-slate-500 dark:text-slate-400">Pendentes</button>
+                <div id="history-toolbar" class="bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-2.5">
+                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+                        <div class="relative flex-1 min-w-0">
+                            <i data-lucide="search" class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                            <input type="text" id="history-search-input" oninput="handleHistorySearchDebounced(this.value)" placeholder="Buscar vendas por cliente, item ou método..." class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs focus-lotus" aria-label="Buscar no histórico">
                         </div>
-                        <select id="sale-method-filter" onchange="setSaleMethodFilter(this.value)" class="lotus-select" aria-label="Filtrar por método de pagamento">
-                            <option value="todos">Todos os Métodos</option>
-                            <option value="Pix">Pix</option>
-                            <option value="Cartão Crédito">Cartão Crédito</option>
-                            <option value="Cartão Débito">Cartão Débito</option>
-                            <option value="Dinheiro">Dinheiro</option>
-                            <option value="Link / Transf.">Link / Transf.</option>
-                            <option value="Outro">Outro</option>
-                        </select>
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                            <div id="history-period-pills" class="inline-flex flex-wrap p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
+                                <button type="button" data-history-period="7d" onclick="setHistoryPeriod('7d')" class="btn-press px-2.5 py-1.5 rounded-lg font-semibold text-slate-500 dark:text-slate-400">7d</button>
+                                <button type="button" data-history-period="30d" onclick="setHistoryPeriod('30d')" class="btn-press px-2.5 py-1.5 rounded-lg font-semibold text-slate-500 dark:text-slate-400">30d</button>
+                                <button type="button" data-history-period="mes" onclick="setHistoryPeriod('mes')" class="btn-press px-2.5 py-1.5 rounded-lg font-semibold text-slate-500 dark:text-slate-400">Mês</button>
+                                <button type="button" data-history-period="tudo" onclick="setHistoryPeriod('tudo')" class="btn-press px-2.5 py-1.5 rounded-lg font-semibold bg-lotus-accent text-white shadow-sm">Tudo</button>
+                                <button type="button" data-history-period="custom" onclick="setHistoryPeriod('custom')" class="btn-press px-2.5 py-1.5 rounded-lg font-semibold text-slate-500 dark:text-slate-400">Período</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div id="history-custom-dates" class="hidden flex-wrap items-center gap-2 text-xs">
+                            <span class="text-[11px] text-slate-400">De:</span>
+                            <input type="date" id="history-date-from" onchange="setHistoryCustomDates(this.value, document.getElementById('history-date-to')?.value)" class="px-2.5 py-1 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs focus-lotus" aria-label="Data inicial">
+                            <span class="text-[11px] text-slate-400">Até:</span>
+                            <input type="date" id="history-date-to" onchange="setHistoryCustomDates(document.getElementById('history-date-from')?.value, this.value)" class="px-2.5 py-1 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs focus-lotus" aria-label="Data final">
+                        </div>
+                        <div id="history-vendas-filters" class="flex flex-wrap items-center gap-2 ml-auto">
+                            <div id="sale-status-pills" class="inline-flex p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
+                                <button type="button" data-sale-status="todas" onclick="setSaleStatusFilter('todas')" class="btn-press px-3 py-1.5 rounded-lg font-semibold bg-lotus-accent text-white shadow-sm">Todas</button>
+                                <button type="button" data-sale-status="pago" onclick="setSaleStatusFilter('pago')" class="btn-press px-3 py-1.5 rounded-lg font-semibold text-slate-500 dark:text-slate-400">Pagas</button>
+                                <button type="button" data-sale-status="pendente" onclick="setSaleStatusFilter('pendente')" class="btn-press px-3 py-1.5 rounded-lg font-semibold text-slate-500 dark:text-slate-400">Pendentes</button>
+                            </div>
+                            <select id="sale-method-filter" onchange="setSaleMethodFilter(this.value)" class="lotus-select" aria-label="Filtrar por método de pagamento">
+                                <option value="todos">Todos os Métodos</option>
+                                <option value="Pix">Pix</option>
+                                <option value="Cartão Crédito">Cartão Crédito</option>
+                                <option value="Cartão Débito">Cartão Débito</option>
+                                <option value="Dinheiro">Dinheiro</option>
+                                <option value="Link / Transf.">Link / Transf.</option>
+                                <option value="Outro">Outro</option>
+                            </select>
+                            <div class="inline-flex p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" role="group" aria-label="Densidade da lista">
+                                <button type="button" id="btn-sale-density-detailed" onclick="setSaleViewDensity('detailed')" class="btn-press px-2.5 py-1.5 rounded-lg font-semibold bg-lotus-accent text-white shadow-sm">Detalhado</button>
+                                <button type="button" id="btn-sale-density-compact" onclick="setSaleViewDensity('compact')" class="btn-press px-2.5 py-1.5 rounded-lg font-semibold text-slate-500 dark:text-slate-400">Compacto</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
                 <div id="history-content-container"></div>
@@ -260,13 +282,16 @@
                     </div>
                 </div>
                 <!-- ATUALIZAÇÕES DO SISTEMA (MOBILE & DESKTOP) -->
-                <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div class="flex items-center gap-3"><div class="w-10 h-10 rounded-xl bg-lotus-soft border flex items-center justify-center text-lotus-accent shrink-0"><i data-lucide="sparkles" class="w-5 h-5"></i></div><div><h3 class="font-bold text-sm">Atualizações do Sistema Lótus</h3><p class="text-xs text-slate-400">Versão instalada: <span id="app-current-version-label" class="font-bold text-slate-700 dark:text-slate-200">v2.1.0</span><span id="app-platform-label" class="text-[11px] text-slate-400 ml-1"></span><span id="app-update-status-badge"></span></p></div></div><button type="button" onclick="checkForAppUpdates(true)" id="btn-check-updates" class="lotus-btn-secondary self-start sm:self-auto"><i data-lucide="refresh-cw" class="w-4 h-4 text-lotus-accent"></i> Verificar Atualizações</button></div><div id="app-update-alert-banner" class="hidden p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs space-y-2"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2"><span id="app-update-banner-title" class="font-bold text-emerald-500">Nova versão disponível!</span><div class="flex flex-wrap items-center gap-2 shrink-0"><button type="button" id="app-update-install-btn" onclick="triggerDesktopInstallUpdate()" class="hidden lotus-btn-primary"><i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i> Reiniciar e Atualizar</button><a id="app-update-download-btn" href="#" target="_blank" class="lotus-btn-secondary text-emerald-500"><i data-lucide="download" class="w-3.5 h-3.5"></i> Baixar Atualização</a></div></div><p id="app-update-banner-notes" class="text-slate-400 text-[11px]"></p></div></div>
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div class="flex items-center gap-3"><div class="w-10 h-10 rounded-xl bg-lotus-soft border flex items-center justify-center text-lotus-accent shrink-0"><i data-lucide="sparkles" class="w-5 h-5"></i></div><div><h3 class="font-bold text-sm">Atualizações do Sistema Lótus</h3><p class="text-xs text-slate-400">Versão instalada: <span id="app-current-version-label" class="font-bold text-slate-700 dark:text-slate-200">v2.2.0</span><span id="app-platform-label" class="text-[11px] text-slate-400 ml-1"></span><span id="app-update-status-badge"></span></p></div></div><button type="button" onclick="checkForAppUpdates(true)" id="btn-check-updates" class="lotus-btn-secondary self-start sm:self-auto"><i data-lucide="refresh-cw" class="w-4 h-4 text-lotus-accent"></i> Verificar Atualizações</button></div><div id="app-update-alert-banner" class="hidden p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs space-y-2"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2"><span id="app-update-banner-title" class="font-bold text-emerald-500">Nova versão disponível!</span><div class="flex flex-wrap items-center gap-2 shrink-0"><button type="button" id="app-update-install-btn" onclick="triggerDesktopInstallUpdate()" class="hidden lotus-btn-primary"><i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i> Reiniciar e Atualizar</button><a id="app-update-download-btn" href="#" target="_blank" class="lotus-btn-secondary text-emerald-500"><i data-lucide="download" class="w-3.5 h-3.5"></i> Baixar Atualização</a></div></div><p id="app-update-banner-notes" class="text-slate-400 text-[11px]"></p></div></div>
             </section>
         </div>
     </main>
 
-    <!-- FAB MOBILE (CENTRAL CTRL+K) -->
-    <button type="button" id="mobile-quick-fab" onclick="openQuickMenu('calc')" class="md:hidden fixed bottom-[4.75rem] right-4 z-30 w-12 h-12 rounded-2xl bg-lotus-accent text-white shadow-xl flex items-center justify-center btn-press no-print" aria-label="Calculadora Flutuante e Ações"><i data-lucide="calculator" class="w-5 h-5"></i></button>
+    <!-- FAB MOBILE (AÇÃO RÁPIDA +) -->
+    <button type="button" id="mobile-quick-fab" onclick="openMobileActionSheet()" class="md:hidden fixed bottom-[4.75rem] right-4 z-30 w-12 h-12 rounded-2xl bg-lotus-accent text-white shadow-xl flex items-center justify-center btn-press no-print" aria-label="Ações rápidas"><i data-lucide="plus" class="w-6 h-6"></i></button>
+
+    <!-- ACTION SHEET MOBILE -->
+    <div id="mobile-action-sheet-backdrop" onclick="if(event.target===this) closeMobileActionSheet()" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm items-end justify-center p-3 no-print" role="dialog" aria-modal="true" aria-label="Ações rápidas"></div>
 
     <!-- BOTTOM NAV MOBILE (4 ABAS ENXUTAS) -->
     <nav class="md:hidden fixed bottom-0 inset-x-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-t border-slate-200 dark:border-slate-800 flex justify-around py-1.5 z-30 select-none no-print mobile-bottom-nav">
@@ -355,6 +380,9 @@
     <!-- MODAL DE NOVA VENDA MULTI-ITEM -->
     <div id="sale-modal-backdrop" onclick="if(event.target===this) closeNovaVendaModal()" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm items-center justify-center p-2 sm:p-4 no-print"></div>
 
+    <!-- DRAWER LATERAL GLOBAL (MESTRE-DETALHE) -->
+    <div id="lotus-drawer-backdrop" onclick="if(event.target===this) closeLotusDrawer()" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm justify-end no-print" role="dialog" aria-modal="true" aria-labelledby="lotus-drawer-title"></div>
+
     <datalist id="lotus-suppliers-datalist"></datalist>
     <script src="js/state.js"></script>
     <script src="js/categories-data.js"></script>
@@ -363,12 +391,15 @@
     <script src="js/media-ui.js"></script>
     <script src="js/ui-theme.js"></script>
     <script src="js/ui.js"></script>
+    <script src="js/ui-list.js"></script>
     <script src="js/modals.js"></script>
     <script src="js/calc.js"></script>
     <script src="js/calc-tools.js"></script>
     <script src="js/sensitivity.js"></script>
     <script src="js/catalog-state.js"></script>
     <script src="js/catalog-ui.js"></script>
+    <script src="js/catalog-modals.js"></script>
+    <script src="js/catalog-drawer.js"></script>
     <script src="js/kits-core.js"></script>
     <script src="js/kits-builder.js"></script>
     <script src="js/kits-ui.js"></script>
@@ -381,6 +412,7 @@
     <script src="js/sales-modal.js"></script>
     <script src="js/clients-state.js"></script>
     <script src="js/clients-ui.js"></script>
+    <script src="js/clients-views.js"></script>
     <script src="js/clients-profile.js"></script>
     <script src="js/backup-io.js"></script>
     <script src="js/updater-client.js"></script>

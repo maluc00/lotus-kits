@@ -43,9 +43,9 @@ window.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        // Ctrl/Cmd + 1..7: Troca de Abas (Calculadora logo abaixo do Dashboard)
+        // Ctrl/Cmd + 1..7: Troca de Abas alinhada à Sidebar (AGENTS.md §7)
         if ((e.ctrlKey || e.metaKey) && e.key >= '1' && e.key <= '7') {
-            const tabs = ['dashboard', 'calc', 'historico', 'kits', 'itens', 'clientes', 'config'];
+            const tabs = ['dashboard', 'historico', 'kits', 'itens', 'clientes', 'calc', 'config'];
             const targetTab = tabs[parseInt(e.key, 10) - 1];
             if (targetTab && typeof switchTab === 'function') {
                 e.preventDefault();
@@ -97,7 +97,15 @@ window.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // 8. Checagem passiva de atualização no Android/Web após 6 segundos
+    // 8. Proteção contra perda acidental de ajustes +/- pendentes no Estoque (Achado #15)
+    window.addEventListener('beforeunload', (e) => {
+        if (typeof hasPendingStockAdjustments === 'function' && hasPendingStockAdjustments()) {
+            e.preventDefault();
+            e.returnValue = '';
+        }
+    });
+
+    // 9. Checagem passiva de atualização no Android/Web após 6 segundos
     setTimeout(() => {
         if (typeof checkForAppUpdates === 'function') {
             checkForAppUpdates(false);

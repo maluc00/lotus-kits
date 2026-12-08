@@ -1,6 +1,6 @@
 {
   "name": "gerenciador-de-margem",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Sistema web avançado e completo para precificação profissional, formação de preços de venda, controle de custos em kits com ficha técnica congelada (snapshot BOM), controle de estoque de insumos e planejamento de lotes comerciais com lista de separação e compras (MRP).",
   "main": "electron/main.js",
   "scripts": {
@@ -28,6 +28,7 @@
       "icon.png",
       "css/**/*",
       "js/**/*",
+      "vendor/**/*",
       "electron/**/*"
     ],
     "win": {

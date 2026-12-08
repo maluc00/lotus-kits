@@ -16,7 +16,7 @@ const COMMISSION_PRESETS = [
 function getWorkbenchPulseStats() {
     const itens = Array.isArray(appState.itens) ? appState.itens : [];
     const kits = Array.isArray(appState.kits) ? appState.kits : [];
-    const lowStockCount = itens.filter(i => Number(i.estoque_atual ?? 0) <= Number(i.estoque_minimo ?? 5)).length;
+    const lowStockCount = itens.filter(i => typeof isLowStock === 'function' ? isLowStock(i) : (Number(i.estoque_minimo ?? 5) > 0 && Number(i.estoque_atual ?? 0) <= Number(i.estoque_minimo ?? 5))).length;
     const outdatedKitsCount = kits.filter(k => typeof checkKitSnapshotDivergence === 'function' && checkKitSnapshotDivergence(k).isOutdated).length;
     const readyKitsTotal = kits.reduce((acc, k) => acc + Math.max(0, Number(k.estoque_pronto || 0)), 0);
 

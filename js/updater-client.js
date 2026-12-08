@@ -6,7 +6,7 @@
  * ============================================================================
  */
 
-const LOTUS_CURRENT_VERSION = '2.1.0';
+const LOTUS_CURRENT_VERSION = '2.2.0';
 const GITHUB_RELEASES_API = 'https://api.github.com/repos/maluc00/lotus-kits/releases/latest';
 
 function parseSemVer(v) {

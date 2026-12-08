@@ -293,11 +293,11 @@ function getQuickMenuItems(query = '') {
             title: k.nome,
             subtitle: `Venda: ${formatCurrency(k.preco_venda)} • Prontos: ${k.estoque_pronto || 0} un`,
             icon: 'boxes',
-            action: () => { if (typeof openKitBuilderModal === 'function') openKitBuilderModal(k.id); }
+            action: () => { if (typeof openPortfolioQuickPreview === 'function') openPortfolioQuickPreview('kit', k.id); else if (typeof openKitBuilderModal === 'function') openKitBuilderModal(k.id); }
         }));
 
     const matchedItens = (appState.itens || [])
-        .filter(i => norm(i.nome).includes(q) || norm(i.categoria).includes(q))
+        .filter(i => norm(i.nome).includes(q) || norm(i.categoria).includes(q) || norm(i.marca || '').includes(q))
         .slice(0, 5)
         .map(i => ({
             id: `item_${i.id}`,
@@ -305,7 +305,7 @@ function getQuickMenuItems(query = '') {
             title: i.nome,
             subtitle: `${i.categoria} • Custo: ${formatCurrency(i.custo)}${i.vendavel_avulso ? ` • Avulso: ${formatCurrency(i.preco_venda || 0)}` : ''} • Estoque: ${formatQty(i.estoque_atual, i.unidade)} ${i.unidade || 'un'}`,
             icon: 'package',
-            action: () => { if (typeof openInsumoModal === 'function') openInsumoModal(i.id); }
+            action: () => { if (typeof openItemProfileDrawer === 'function') openItemProfileDrawer(i.id); else if (typeof openInsumoModal === 'function') openInsumoModal(i.id); }
         }));
 
     const matchedClientes = (appState.clientes || [])
@@ -320,7 +320,30 @@ function getQuickMenuItems(query = '') {
             action: () => { if (typeof openClientProfileModal === 'function') openClientProfileModal(c.id); }
         }));
 
-    return [...matchedActions, ...matchedClientes, ...matchedKits, ...matchedItens];
+    const matchedVendas = (appState.vendas || [])
+        .filter(v => v && !v.estornado && (
+            norm(v.cliente_nome || '').includes(q) ||
+            norm(v.pagamento?.metodo || '').includes(q) ||
+            norm(v.observacoes || '').includes(q) ||
+            (v.itens || []).some(it => norm(it.nome || '').includes(q))
+        ))
+        .sort((a, b) => new Date(b.data_criacao || 0) - new Date(a.data_criacao || 0))
+        .slice(0, 5)
+        .map(v => ({
+            id: `sale_${v.id}`,
+            group: 'Vendas Recentes',
+            title: `${v.cliente_nome || 'Cliente Balcão'} • ${formatCurrency(v.valor_total)}`,
+            subtitle: `${new Date(v.data_criacao).toLocaleDateString('pt-BR')} • ${v.pagamento?.metodo || 'Pix'} • ${(v.itens || []).map(it => it.nome).slice(0, 2).join(', ')}`,
+            icon: 'receipt',
+            action: () => {
+                if (typeof switchTab === 'function') switchTab('historico');
+                if (typeof setHistoryPeriod === 'function') setHistoryPeriod('tudo');
+                if (typeof setHistoryTab === 'function') setHistoryTab('vendas');
+                if (typeof handleHistorySearch === 'function') handleHistorySearch(v.cliente_nome || '');
+            }
+        }));
+
+    return [...matchedActions, ...matchedClientes, ...matchedKits, ...matchedItens, ...matchedVendas];
 }
 
 function openQuickMenu(initialTab = 'calc') {

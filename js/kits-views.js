@@ -60,6 +60,7 @@ function _buildPortfolioEntriesList(filteredKits = [], filteredAvulsos = []) {
             metrics: m,
             estoqueLabel: `${pronto} pronto(s)`,
             estoqueSub: `Cap: ${cap.maxKits} un`,
+            estoqueVal: pronto,
             estoqueAlert: pronto === 0 && cap.maxKits === 0,
             outdated: div.isOutdated
         });
@@ -81,15 +82,36 @@ function _buildPortfolioEntriesList(filteredKits = [], filteredAvulsos = []) {
             metrics: m,
             estoqueLabel: `${formatQty(est, unit)} ${unit}`,
             estoqueSub: `Mín: ${formatQty(min, unit)}`,
-            estoqueAlert: est <= min,
+            estoqueVal: est,
+            estoqueAlert: typeof isLowStock === 'function' ? isLowStock(item) : (min > 0 && est <= min),
             outdated: false
         });
     });
     return entries;
 }
 
-function renderPortfolioListView(filteredKits = [], filteredAvulsos = []) {
-    const entries = _buildPortfolioEntriesList(filteredKits, filteredAvulsos);
+function _sortPortfolioEntries(entries = []) {
+    const field = typeof portfolioSortField !== 'undefined' ? portfolioSortField : 'nome';
+    const dir = (typeof portfolioSortDir !== 'undefined' && portfolioSortDir === 'desc') ? -1 : 1;
+    return [...entries].sort((a, b) => {
+        if (field === 'categoria') return dir * (a.categoria || '').localeCompare(b.categoria || '');
+        if (field === 'cmv') return dir * ((a.metrics?.cmv || 0) - (b.metrics?.cmv || 0));
+        if (field === 'pv') return dir * ((a.metrics?.pv || 0) - (b.metrics?.pv || 0));
+        if (field === 'margem') return dir * ((a.metrics?.margem || 0) - (b.metrics?.margem || 0));
+        if (field === 'estoque') return dir * ((a.estoqueVal || 0) - (b.estoqueVal || 0));
+        return dir * (a.nome || '').localeCompare(b.nome || '');
+    });
+}
+
+function renderPortfolioListView(entriesOrKits = [], pagerHtmlOrAvulsos = '') {
+    const isLegacyArgs = Array.isArray(pagerHtmlOrAvulsos);
+    const entries = isLegacyArgs ? _buildPortfolioEntriesList(entriesOrKits, pagerHtmlOrAvulsos) : (entriesOrKits || []);
+    const pagerHtml = isLegacyArgs ? '' : String(pagerHtmlOrAvulsos || '');
+    const sortField = typeof portfolioSortField !== 'undefined' ? portfolioSortField : 'nome';
+    const sortDir = typeof portfolioSortDir !== 'undefined' ? portfolioSortDir : 'asc';
+    const th = (lbl, field, align = 'left') => typeof buildLotusSortHeader === 'function'
+        ? buildLotusSortHeader({ label: lbl, field, activeField: sortField, activeDir: sortDir, onSortExpr: 'togglePortfolioSort', align })
+        : `<th class="py-3 px-3 text-${align}">${escapeHtml(lbl)}</th>`;
     const mobRows = entries.map(e => `
         <div class="p-3.5 flex items-center justify-between gap-2.5">
             <div class="flex items-center gap-2.5 min-w-0 flex-1">
@@ -138,28 +160,25 @@ function renderPortfolioListView(filteredKits = [], filteredAvulsos = []) {
     return `
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
             <div class="md:hidden divide-y divide-slate-100 dark:divide-slate-800/70">${mobRows}</div>
-            <div class="hidden md:block overflow-x-auto rounded-2xl">
+            <div class="hidden md:block overflow-x-auto rounded-t-2xl">
                 <table class="w-full text-left border-collapse min-w-[780px]">
                     <thead>
-                        <tr class="bg-slate-50/90 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase tracking-wider text-slate-400 whitespace-nowrap">
-                            <th class="py-3 px-4">Produto / Kit</th>
-                            <th class="py-3 px-3">Categoria</th>
-                            <th class="py-3 px-3 text-right">Custo (CMV)</th>
-                            <th class="py-3 px-3 text-right">Venda</th>
-                            <th class="py-3 px-3">Margem &amp; Lucro</th>
-                            <th class="py-3 px-3 text-center">Estoque</th>
-                            <th class="py-3 px-4 text-right">Ações</th>
+                        <tr class="bg-slate-50/90 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 whitespace-nowrap">
+                            ${th('Produto / Kit', 'nome', 'left')}${th('Categoria', 'categoria', 'left')}${th('Custo (CMV)', 'cmv', 'right')}${th('Venda', 'pv', 'right')}${th('Margem & Lucro', 'margem', 'left')}${th('Estoque', 'estoque', 'center')}<th class="py-3 px-4 text-right text-[11px] uppercase tracking-wider text-slate-400">Ações</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-slate-800/70 text-sm">${deskRows}</tbody>
                 </table>
             </div>
+            ${pagerHtml}
         </div>`;
 }
 
-function renderPortfolioGalleryView(filteredKits = [], filteredAvulsos = []) {
-    const entries = _buildPortfolioEntriesList(filteredKits, filteredAvulsos);
-    return `
+function renderPortfolioGalleryView(entriesOrKits = [], pagerHtmlOrAvulsos = '') {
+    const isLegacyArgs = Array.isArray(pagerHtmlOrAvulsos);
+    const entries = isLegacyArgs ? _buildPortfolioEntriesList(entriesOrKits, pagerHtmlOrAvulsos) : (entriesOrKits || []);
+    const pagerHtml = isLegacyArgs ? '' : String(pagerHtmlOrAvulsos || '');
+    const gridHtml = `
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             ${entries.map(e => {
                 const cor = _getPortfolioItemTone(e.categoria);
@@ -194,6 +213,9 @@ function renderPortfolioGalleryView(filteredKits = [], filteredAvulsos = []) {
                     </div>`;
             }).join('')}
         </div>`;
+    return pagerHtml
+        ? `<div class="space-y-4">${gridHtml}<div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">${pagerHtml}</div></div>`
+        : gridHtml;
 }
 
 function openPortfolioQuickPreview(tipo, id) {

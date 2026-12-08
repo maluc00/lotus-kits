@@ -233,11 +233,20 @@ function syncCategoryFilterDropdowns() {
         const baseOpts = [
             `<option value="Todas">Todas as Categorias</option>`,
             `<option value="VENDAVEL_AVULSO">Apenas Venda Avulsa</option>`,
+            `<option value="SEM_USO_KITS">Sem uso em kits</option>`,
             prev === 'ESTOQUE_BAIXO' ? `<option value="ESTOQUE_BAIXO">Estoque Crítico</option>` : ''
         ];
         const catOpts = cats.map(c => `<option value="${esc(c.nome)}">${esc(c.nome)}${c.operacional ? ' (Apoio)' : ''}</option>`);
         catSelect.innerHTML = [...baseOpts, ...catOpts].join('');
         catSelect.value = prev;
+    }
+
+    const supSelect = document.getElementById('catalog-supplier-filter');
+    if (supSelect) {
+        const prevSup = supSelect.value || (typeof catalogFilterState !== 'undefined' ? catalogFilterState.supplier : 'Todos') || 'Todos';
+        const marcas = Array.from(new Set((appState.itens || []).map(i => String(i?.marca || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+        supSelect.innerHTML = [`<option value="Todos">Todos Fornecedores</option>`, ...marcas.map(m => `<option value="${esc(m)}">${esc(m)}</option>`)].join('');
+        supSelect.value = marcas.includes(prevSup) ? prevSup : 'Todos';
     }
 
     const kitCatSelect = document.getElementById('kit-categoria');

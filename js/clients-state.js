@@ -6,6 +6,14 @@
  */
 
 const CLIENT_ORIGINS = ['Instagram', 'WhatsApp', 'Indicação', 'Loja / Feira', 'Marketplace', 'Outro'];
+let _clientsMetricsRev = 0;
+let _clientsMetricsCache = { rev: -1, map: null };
+
+function invalidateClientsMetricsCache() {
+    _clientsMetricsRev += 1;
+    _clientsMetricsCache.rev = -1;
+    _clientsMetricsCache.map = null;
+}
 
 function parseClientTags(raw) {
     if (Array.isArray(raw)) return raw.map(t => String(t || '').trim()).filter(Boolean);
@@ -36,19 +44,6 @@ function recordClientContact(clientId, canal = 'WhatsApp') {
     client.ultimo_canal_contato = String(canal || 'WhatsApp');
     saveState(false);
     return client;
-}
-
-function buildClientInstagramUrl(client) {
-    const raw = String(client?.instagram || '').trim();
-    if (!raw) return null;
-    const handle = raw
-        .replace(/^https?:\/\/(www\.)?instagram\.com\//i, '')
-        .split(/[?#]/)[0]
-        .replace(/^@+/, '')
-        .replace(/\/+$/, '')
-        .replace(/\s+/g, '');
-    if (!handle || !/^[a-zA-Z0-9._]+$/.test(handle)) return null;
-    return `https://instagram.com/${handle}`;
 }
 
 function saveClientRecord(payload = {}, editId = null) {
@@ -130,8 +125,22 @@ function _isClientCatOperational(catName) {
     return ['Embalagem', 'Brinde', 'Etiqueta', 'Outro'].includes(catName);
 }
 
-function _resolveClientFavoriteCategory(sales) {
+function _buildClientsCatalogLookup() {
+    const itemsById = new Map();
+    const itemsByName = new Map();
+    (appState.itens || []).forEach(i => {
+        if (i?.id) itemsById.set(i.id, i);
+        if (i?.nome) itemsByName.set(i.nome, i);
+    });
+    const kitsById = new Map();
+    (appState.kits || []).forEach(k => { if (k?.id) kitsById.set(k.id, k); });
+    return { itemsById, itemsByName, kitsById };
+}
+
+function _resolveClientFavoriteCategory(sales, lookup = null) {
     const counts = new Map();
+    const lk = lookup || _buildClientsCatalogLookup();
+    const findItem = (id, nome) => (id && lk.itemsById.get(id)) || (nome && lk.itemsByName.get(nome)) || null;
     const addQty = (catName, qty) => {
         if (!catName || _isClientCatOperational(catName) || qty <= 0) return;
         const meta = typeof getCategoryMeta === 'function' ? getCategoryMeta(catName) : { nome: catName, cor: '#64748b' };
@@ -146,15 +155,15 @@ function _resolveClientFavoriteCategory(sales) {
             const orderQty = Math.max(0, Number(it.quantidade || 0));
             if (orderQty <= 0) return;
             if ((it.tipo || 'kit') !== 'kit') {
-                const ref = (appState.itens || []).find(i => i.id === it.ref_id) || (appState.itens || []).find(i => i.nome === it.nome);
+                const ref = findItem(it.ref_id, it.nome);
                 if (ref?.categoria) addQty(ref.categoria, orderQty);
                 return;
             }
-            const kit = (appState.kits || []).find(k => k.id === it.ref_id);
+            const kit = lk.kitsById.get(it.ref_id);
             const snaps = Array.isArray(kit?.itens_snapshot) ? kit.itens_snapshot : [];
             let foundComm = false;
             snaps.forEach(snap => {
-                const ref = (appState.itens || []).find(i => i.id === snap?.item_id) || (appState.itens || []).find(i => i.nome === snap?.nome_snapshot);
+                const ref = findItem(snap?.item_id, snap?.nome_snapshot);
                 if (ref?.categoria && !_isClientCatOperational(ref.categoria)) {
                     addQty(ref.categoria, (Number(snap.quantidade) || 1) * orderQty);
                     foundComm = true;
@@ -170,15 +179,14 @@ function _resolveClientFavoriteCategory(sales) {
     return top ? { ...top, quantidade: Number(top.quantidade.toFixed(2)) } : null;
 }
 
-function computeClientMetrics(clientId, vendasList = null) {
-    const client = (appState.clientes || []).find(c => c && c.id === clientId) || null;
-    const sales = getClientSales(clientId, vendasList);
-    const pedidosCount = sales.length;
+function _computeMetricsFromClientSales(client, sales, lookup = null) {
+    const list = Array.isArray(sales) ? sales : [];
+    const pedidosCount = list.length;
     let ltvFaturamento = 0, ltvLucro = 0, totalPago = 0, totalPendente = 0, itensTotalComprados = 0;
     const metCount = {};
     const itemMap = new Map();
 
-    sales.forEach(v => {
+    list.forEach(v => {
         const val = Number(v.valor_total || 0);
         const luc = Number(v.lucro_liquido || 0);
         const isPago = (v.pagamento?.status || 'pago') === 'pago';
@@ -201,15 +209,15 @@ function computeClientMetrics(clientId, vendasList = null) {
         });
     });
 
-    const ultimaCompra = pedidosCount > 0 ? sales[0].data_criacao : null;
+    const ultimaCompra = pedidosCount > 0 ? list[0].data_criacao : null;
     const diasSemComprar = ultimaCompra
         ? Math.max(0, Math.floor((Date.now() - new Date(ultimaCompra).getTime()) / (1000 * 60 * 60 * 24)))
         : null;
 
     let intervaloMedioDias = null;
     if (pedidosCount >= 2) {
-        const firstMs = new Date(sales[pedidosCount - 1].data_criacao).getTime();
-        const lastMs = new Date(sales[0].data_criacao).getTime();
+        const firstMs = new Date(list[pedidosCount - 1].data_criacao).getTime();
+        const lastMs = new Date(list[0].data_criacao).getTime();
         intervaloMedioDias = Math.max(1, Math.round((lastMs - firstMs) / (1000 * 60 * 60 * 24 * (pedidosCount - 1))));
     }
 
@@ -244,7 +252,7 @@ function computeClientMetrics(clientId, vendasList = null) {
         ticketMedio: pedidosCount > 0 ? Number((ltvFaturamento / pedidosCount).toFixed(2)) : 0,
         margemMediaReal,
         itensTotalComprados: Number(itensTotalComprados.toFixed(2)),
-        categoriaFavorita: _resolveClientFavoriteCategory(sales),
+        categoriaFavorita: _resolveClientFavoriteCategory(list, lookup),
         ultimaCompra,
         diasSemComprar,
         intervaloMedioDias,
@@ -257,6 +265,45 @@ function computeClientMetrics(clientId, vendasList = null) {
         metodoPreferido,
         topItens
     };
+}
+
+function buildClientsMetricsIndex(vendasList = null) {
+    const useCache = vendasList === null;
+    if (useCache && _clientsMetricsCache.rev === _clientsMetricsRev && _clientsMetricsCache.map) {
+        return _clientsMetricsCache.map;
+    }
+    const lookup = _buildClientsCatalogLookup();
+    const base = Array.isArray(vendasList) ? vendasList : (appState.vendas || []);
+    const salesByClient = new Map();
+    for (let i = 0; i < base.length; i++) {
+        const v = base[i];
+        if (!v || v.estornado || !v.cliente_id) continue;
+        let arr = salesByClient.get(v.cliente_id);
+        if (!arr) { arr = []; salesByClient.set(v.cliente_id, arr); }
+        arr.push(v);
+    }
+    salesByClient.forEach(arr => {
+        if (arr.length > 1) arr.sort((a, b) => new Date(b.data_criacao) - new Date(a.data_criacao));
+    });
+
+    const indexMap = new Map();
+    (appState.clientes || []).forEach(cli => {
+        if (!cli || !cli.id) return;
+        indexMap.set(cli.id, _computeMetricsFromClientSales(cli, salesByClient.get(cli.id) || [], lookup));
+    });
+    if (useCache) {
+        _clientsMetricsCache = { rev: _clientsMetricsRev, map: indexMap };
+    }
+    return indexMap;
+}
+
+function computeClientMetrics(clientId, vendasList = null) {
+    if (vendasList === null) {
+        const cached = buildClientsMetricsIndex(null).get(clientId);
+        if (cached) return cached;
+    }
+    const client = (appState.clientes || []).find(c => c && c.id === clientId) || null;
+    return _computeMetricsFromClientSales(client, getClientSales(clientId, vendasList));
 }
 
 function computeABCClassification(entries = [], valueKey = 'valor') {
@@ -285,8 +332,9 @@ function computeABCClassification(entries = [], valueKey = 'valor') {
 
 function computeClientsABC(criterio = 'faturamento', vendasList = null) {
     const valKey = criterio === 'lucro' ? 'ltvLucro' : 'ltvFaturamento';
+    const idx = buildClientsMetricsIndex(vendasList);
     const raw = (appState.clientes || []).map(cli => {
-        const metrics = computeClientMetrics(cli.id, vendasList);
+        const metrics = idx.get(cli.id) || computeClientMetrics(cli.id, vendasList);
         return { client: cli, metrics, valor: metrics[valKey] };
     });
     return computeABCClassification(raw, 'valor');
@@ -339,72 +387,4 @@ function computeProductsABC(criterio = 'faturamento', vendasList = null) {
         lucro: Number(p.lucro.toFixed(2))
     }));
     return computeABCClassification(list, criterio === 'lucro' ? 'lucro' : 'faturamento');
-}
-
-function buildClientMessageTemplates(client, metrics = null) {
-    if (!client) return [];
-    const firstName = String(client.nome || '').trim().split(/\s+/)[0] || 'cliente';
-    const m = metrics || computeClientMetrics(client.id);
-    const sales = getClientSales(client.id);
-    const pendingSale = sales.find(v => (v.pagamento?.status || 'pago') !== 'pago');
-    const lastSale = sales[0] || null;
-    const favItem = m.topItens[0]?.nome || '';
-    const favCat = m.categoriaFavorita?.nome || '';
-    const fmt = typeof formatCurrency === 'function' ? formatCurrency : (v => `R$ ${Number(v || 0).toFixed(2).replace('.', ',')}`);
-    const pendingItemsTxt = pendingSale ? (pendingSale.itens || []).map(i => i.nome).slice(0, 2).join(', ') : '';
-    const pendingDt = pendingSale ? new Date(pendingSale.data_criacao).toLocaleDateString('pt-BR') : '';
-    const lastItemsTxt = lastSale ? (lastSale.itens || []).map(i => i.nome).slice(0, 2).join(' + ') : '';
-
-    return [
-        {
-            key: 'cobranca',
-            label: 'Cobrança',
-            icon: 'wallet',
-            texto: m.totalPendente > 0
-                ? `Olá ${firstName}! Tudo bem? Passando com carinho só para confirmar o pagamento em aberto de ${fmt(m.totalPendente)} referente ao pedido de ${pendingDt}${pendingItemsTxt ? ` (${pendingItemsTxt})` : ''}. Se precisar do Pix ou link novamente, é só me avisar por aqui!`
-                : `Olá ${firstName}! Tudo bem? Passando para agradecer pela pontualidade e lembrar que estou à disposição na Lótus sempre que precisar.`
-        },
-        {
-            key: 'reativacao',
-            label: 'Reativação',
-            icon: 'sparkles',
-            texto: favItem
-                ? `Olá ${firstName}! Faz um tempinho que não nos falamos por aqui! Chegaram reposições fresquinhas na Lótus e lembrei logo de você por causa do ${favItem}. Quer que eu te mande as opções discretas desta semana?`
-                : `Olá ${firstName}! Faz um tempinho que não nos falamos! Temos reposições e kits especiais na Lótus${favCat ? ` na linha ${favCat}` : ''} esta semana. Quer dar uma olhadinha?`
-        },
-        {
-            key: 'posvenda',
-            label: 'Pós-venda',
-            icon: 'heart-handshake',
-            texto: lastItemsTxt
-                ? `Oi ${firstName}! Tudo certo por aí? Queria saber o que você achou de ${lastItemsTxt} da sua última compra com a gente! Se quiser dicas de combinação ou cuidados, conta comigo.`
-                : `Oi ${firstName}! Tudo bem? Passando para saber como foi sua experiência com a Lótus e se posso te ajudar com alguma dica ou indicação.`
-        },
-        {
-            key: 'novidade',
-            label: 'Novidade VIP',
-            icon: 'gift',
-            texto: favCat
-                ? `Oi ${firstName}! Como você curte nossa linha de ${favCat}, separei em primeira mão algumas novidades e condições especiais que acabaram de chegar na Lótus. Quer ver as fotos?`
-                : `Oi ${firstName}! Acabaram de chegar novidades incríveis e kits temáticos exclusivos na Lótus com entrega super discreta. Quer receber o catálogo atualizado?`
-        }
-    ];
-}
-
-function buildClientWhatsAppUrl(client, customMsg = null) {
-    if (!client) return null;
-    let digits = String(client.telefone || '').replace(/\D/g, '');
-    if (!digits) return null;
-    if (digits.length === 10 || digits.length === 11) digits = `55${digits}`;
-
-    let msg = customMsg;
-    if (!msg) {
-        const firstName = String(client.nome || '').trim().split(/\s+/)[0] || 'cliente';
-        const m = computeClientMetrics(client.id);
-        const fav = m.topItens[0]?.nome;
-        msg = fav
-            ? `Olá ${firstName}! Tudo bem? Aqui é da Lótus. Lembrei de você e temos novidades fresquinhas do ${fav} disponíveis!`
-            : `Olá ${firstName}! Tudo bem? Passando para compartilhar as novidades desta semana na Lótus.`;
-    }
-    return `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`;
 }

@@ -283,6 +283,9 @@ function loadState() {
     if (typeof initLotusTheme === 'function') {
         initLotusTheme();
     }
+    if (typeof invalidateClientsMetricsCache === 'function') {
+        invalidateClientsMetricsCache();
+    }
     saveState(false);
 }
 
@@ -292,6 +295,9 @@ function loadState() {
 function saveState(updateUI = true) {
     try {
         appState.last_updated = new Date().toISOString();
+        if (typeof invalidateClientsMetricsCache === 'function') {
+            invalidateClientsMetricsCache();
+        }
         localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
         if (updateUI && typeof refreshGlobalIndicators === 'function') {
             refreshGlobalIndicators();
@@ -369,6 +375,19 @@ function normalizeSearch(str) {
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
         .trim();
+}
+
+/**
+ * Regra única de estoque baixo (Achado #6: mínimo <= 0 desativa alerta)
+ */
+function isLowStock(item, qtyOverride = null) {
+    if (!item) return false;
+    const min = Number(item.estoque_minimo ?? 5);
+    if (!(min > 0)) return false;
+    const qty = qtyOverride !== null && qtyOverride !== undefined
+        ? Number(qtyOverride)
+        : Number(item.estoque_atual ?? 0);
+    return qty <= min;
 }
 
 /**

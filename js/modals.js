@@ -289,6 +289,15 @@ function closeAnyOpenModal() {
         if (typeof closeBaixarKitProntoModal === 'function') closeBaixarKitProntoModal();
         return true;
     }
+    const mobSheetBd = document.getElementById('mobile-action-sheet-backdrop');
+    if (mobSheetBd && !mobSheetBd.classList.contains('hidden')) {
+        if (typeof closeMobileActionSheet === 'function') closeMobileActionSheet();
+        return true;
+    }
+    if (typeof isLotusDrawerOpen === 'function' && isLotusDrawerOpen()) {
+        if (typeof closeLotusDrawer === 'function') closeLotusDrawer();
+        return true;
+    }
     return false;
 }
 

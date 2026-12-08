@@ -88,6 +88,7 @@ O sistema de aparência do **Lótus** é persistido no `localStorage` sob a chav
 ├── build.js                    # Validador de limites modulares (<500L), bundle standalone e sync Android/www
 ├── build-lotus.bat             # CLI rápida Windows (web, portable, exe, apk, all, run)
 ├── index.html                  # Shell Lótus, Calculadora Cockpit, Catálogo, Kits, Histórico, Ctrl+K e Config
+├── vendor/                     # Dependências offline-first fixadas (tailwindcss 3.4.17, lucide 0.511.0)
 ├── css/
 │   └── styles.css              # Tokens CSS (--lotus-*), animações, modais e @media print A4
 ├── js/
@@ -98,12 +99,15 @@ O sistema de aparência do **Lótus** é persistido no `localStorage` sob a chav
 │   ├── media-ui.js             # Miniaturas, Lightbox, colagem de kits e upload de fotos
 │   ├── ui-theme.js             # Motor de Temas (Escuro/Claro), 5 acentos (#f472b6 padrão) e Flor de Lótus SVG
 │   ├── ui.js                   # Navegação de abas, badges globais e Toasts
+│   ├── ui-list.js              # Paginador, ordenação tabular, drawer lateral, debounce e prefs UI
 │   ├── modals.js               # Modais assíncronos baseados em Promise
 │   ├── calc.js                 # SSoT matemático de bancada + Calculadora Cockpit com barra de composição
 │   ├── calc-tools.js           # Comparador de canais, simulador de desconto máximo e meta de lucro
 │   ├── sensitivity.js          # Grafo de dependências e motor do Raio-X de Sensibilidade
 │   ├── catalog-state.js        # CRUD de Insumos, busca NFD, ajuste em lote +/- e Lista de Compras WhatsApp
-│   ├── catalog-ui.js           # Tabela 100% largura, barra pendente +/-, cards mobile e venda avulsa
+│   ├── catalog-ui.js           # Tabela 100% largura, barra pendente +/- e cards mobile
+│   ├── catalog-modals.js       # Modais de cadastro, edição, ajuste de saldo e ações em lote
+│   ├── catalog-drawer.js       # Ficha do insumo em Drawer (Resumo, Kardex e Histórico de Custo)
 │   ├── kits-core.js            # Snapshot BOM, capacidade produtiva, saldo físico e defasagem
 │   ├── kits-builder.js         # Construtor de Fichas Técnicas (BOM) e precificação widescreen
 │   ├── kits-ui.js              # Portfólio unificado (Produtos Avulsos & Kits) e alternador de visão
@@ -115,8 +119,9 @@ O sistema de aparência do **Lótus** é persistido no `localStorage` sob a chav
 │   ├── sales-ui.js             # Listagem de vendas, filtros de pagamento e ações rápidas
 │   ├── sales-modal.js          # Modal de pedido multi-item com presets e alerta semafórico de desconto
 │   ├── clients-state.js        # Motor CRM de clientes, saúde, categoria favorita, ABC e roteiros
-│   ├── clients-ui.js           # Carteira de clientes, Curva ABC dupla, A Receber e Reativação
-│   ├── clients-profile.js      # Ficha avançada do cliente, histórico filtrado e Central de Comunicação
+│   ├── clients-ui.js           # Carteira de clientes paginada (Lista/Cards), filtros combinados e busca
+│   ├── clients-views.js        # Curva ABC padronizada (Lucro Real) e fila de Reativação paginada
+│   ├── clients-profile.js      # Ficha do cliente em Drawer lateral, histórico mensal e comunicação
 │   ├── backup-io.js            # Backup universal (LOTUS1: + JSON v1/v2 c/ fotos) e Safety Undo
 │   ├── updater-client.js       # Cliente de auto-update via GitHub Releases (Desktop + Android)
 │   ├── config.js               # Configurações (tributação, régua semafórica, diagnóstico e backup)
@@ -170,3 +175,4 @@ O sistema de aparência do **Lótus** é persistido no `localStorage` sob a chav
    - **Calendário de Aniversários & Datas Comemorativas:** Lembretes de reativação para datas especiais de clientes do CRM.
    - **Tabelas de Preço Diferenciadas:** Faixas automáticas Varejo vs. Atacado/Revenda por quantidade mínima.
    - **Metas Mensais:** Acompanhamento visual de meta de faturamento e lucro líquido diretamente no Dashboard.
+4. **Roadmap UX v3 (Escala & Clareza):** plano faseado F0–F5 e backlog de achados em `ROADMAP_UX_V3.md`.

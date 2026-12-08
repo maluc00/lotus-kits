@@ -55,12 +55,15 @@ const scripts = [
     'js/media-ui.js',
     'js/ui-theme.js',
     'js/ui.js',
+    'js/ui-list.js',
     'js/modals.js',
     'js/calc.js',
     'js/calc-tools.js',
     'js/sensitivity.js',
     'js/catalog-state.js',
     'js/catalog-ui.js',
+    'js/catalog-modals.js',
+    'js/catalog-drawer.js',
     'js/kits-core.js',
     'js/kits-builder.js',
     'js/kits-ui.js',
@@ -73,6 +76,7 @@ const scripts = [
     'js/sales-modal.js',
     'js/clients-state.js',
     'js/clients-ui.js',
+    'js/clients-views.js',
     'js/clients-profile.js',
     'js/backup-io.js',
     'js/updater-client.js',
@@ -114,10 +118,20 @@ if (hasViolation) {
     process.exit(1);
 }
 
+const vendorFiles = [
+    'vendor/tailwindcss-3.4.17.js',
+    'vendor/lucide-0.511.0.min.js'
+];
+
 // 1. Gera dist/index_standalone.html
 let html = fs.readFileSync(indexPath, 'utf8');
 const css = fs.readFileSync(path.join(rootDir, 'css', 'styles.css'), 'utf8');
-html = html.replace('<link rel="stylesheet" href="css/styles.css">', `<style>\n${css}\n</style>`);
+html = html.replace('<link rel="stylesheet" href="css/styles.css">', () => `<style>\n${css}\n</style>`);
+
+vendorFiles.forEach(v => {
+    const vCode = fs.readFileSync(path.join(rootDir, v), 'utf8');
+    html = html.replace(`<script src="${v}"></script>`, () => `<script>\n${vCode}\n</script>`);
+});
 
 let combinedJs = '';
 scripts.forEach(s => {
@@ -126,7 +140,7 @@ scripts.forEach(s => {
     html = html.replace(new RegExp(`\\s*<script src="${s}"></script>`), '');
 });
 
-html = html.replace('</body>', `<script>\n${combinedJs}\n</script>\n</body>`);
+html = html.replace('</body>', () => `<script>\n${combinedJs}\n</script>\n</body>`);
 
 const distDir = path.join(rootDir, 'dist');
 if (!fs.existsSync(distDir)) fs.mkdirSync(distDir, { recursive: true });
@@ -139,7 +153,8 @@ const androidPublicDir = path.join(rootDir, 'android', 'app', 'src', 'main', 'as
     if (fs.existsSync(targetDir)) {
         fs.mkdirSync(path.join(targetDir, 'css'), { recursive: true });
         fs.mkdirSync(path.join(targetDir, 'js'), { recursive: true });
-        ['index.html', 'icon.svg', 'manifest.json', 'css/styles.css', ...scripts].forEach(rel => {
+        fs.mkdirSync(path.join(targetDir, 'vendor'), { recursive: true });
+        ['index.html', 'icon.svg', 'manifest.json', 'css/styles.css', ...vendorFiles, ...scripts].forEach(rel => {
             fs.copyFileSync(path.join(rootDir, rel), path.join(targetDir, rel));
         });
         ['js/kits.js', 'js/batch.js', 'js/catalog.js', 'js/batch-core.js', 'js/batch-ui.js'].forEach(oldRel => {
