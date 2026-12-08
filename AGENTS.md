@@ -70,11 +70,13 @@ O sistema de aparência do **Lótus** é persistido no `localStorage` sob a chav
    - **Tema (`ui-theme.js`):** Tokens CSS (`--lotus-*`), modos (`dark`/`light`), 5 acentos + picker e SVG dinâmico.
    - **Interface Global (`ui.js`):** Navegação entre abas, badges de estoque e Toasts.
    - **Modais Assíncronos (`modals.js`):** Promise modals para confirmação, prompt e alertas.
-   - **Catálogo de Insumos (`catalog-state.js` & `catalog-ui.js`):** CRUD, busca NFD, paginação, ordenação, cards mobile, baixas avulsas e Lista de Compras de faltantes.
-   - **Construtor de Kits (`kits-core.js`, `kits-builder.js`, `kits-ui.js`):** BOM snapshot, duplo estoque (saldo pronto vs capacidade), montagem física com alerta de déficit e baixa de kits.
-   - **Central Flutuante & Inteligência (`quick-menu.js`, `workbench-intel.js`):** Calculadora Flutuante `Ctrl+K`, Ações/Busca NFD, Faixa de Pulso, Presets de Comissão e Histórico de Custos.
+   - **Catálogo de Insumos (`catalog-state.js`, `catalog-ui.js`, `categories-data.js`, `categories-ui.js`):** CRUD, busca NFD, paginação, ordenação, categorias dinâmicas + base Sexshop, confirmação em lote `+/-`, venda avulsa e Lista de Compras WhatsApp.
+   - **Mídia Offline (`media-store.js` & `media-ui.js`):** Fotos locais comprimidas em `IndexedDB` + cache em memória, lightbox, colagem nos kits e suporte no backup.
+   - **Construtor & Portfólio de Kits (`kits-core.js`, `kits-builder.js`, `kits-ui.js`, `kits-views.js`):** BOM snapshot, duplo estoque (saldo pronto vs capacidade), montagem com alerta de déficit e modos Cards / Lista / Vitrine Visual.
+   - **Central Flutuante & Inteligência (`quick-menu.js`, `workbench-intel.js`, `dashboard-charts.js`):** Calculadora Flutuante `Ctrl+K`, Ações/Busca NFD, Faixa de Pulso, Presets de Comissão, Histórico de Custos e gráficos SVG do Dashboard.
+   - **Vendas & CRM (`sales-state.js`, `sales-ui.js`, `sales-modal.js`, `clients-state.js`, `clients-ui.js`, `clients-profile.js`):** Pedidos multi-item com desconto `%/R$`, alerta semafórico de margem, pagamento simples, Curva ABC dupla, saúde do cliente, WhatsApp/Instagram e ficha avançada.
    - **Histórico de Movimentações (`history-state.js`, `history-ui.js`, `history-modals.js`):** Entradas/Compras (custo médio/último), Saídas/Baixas, montagem com prévia de déficit e estorno seguro.
-   - **Configurações, Backup & Auto-Update (`config.js`, `backup-io.js`, `updater-client.js`):** Tributação, régua semafórica, diagnóstico, Backup universal (`LOTUS1:` + `.json` v1/v2) e updates Windows/Android.
+   - **Configurações, Backup & Auto-Update (`config.js`, `backup-io.js`, `updater-client.js`):** Tributação, régua semafórica, diagnóstico, Backup universal (`LOTUS1:` + `.json` v1/v2 c/ fotos) e updates Windows/Android.
    - **Bootstrap (`app.js`):** Inicialização, atalhos de teclado e ciclo de vida.
 
 ---
@@ -89,32 +91,42 @@ O sistema de aparência do **Lótus** é persistido no `localStorage` sob a chav
 ├── css/
 │   └── styles.css              # Tokens CSS (--lotus-*), animações, modais e @media print A4
 ├── js/
-│   ├── state.js                # Estado global v1/v2 (itens, kits com saldo pronto, histórico compras/baixas)
+│   ├── state.js                # Estado global v1/v2 (itens, kits, categorias, vendas, clientes e histórico)
+│   ├── categories-data.js      # Categorias dinâmicas, fornecedores e biblioteca-base Sexshop
+│   ├── categories-ui.js        # Badges dinâmicas, gerenciador de categorias e modal biblioteca
+│   ├── media-store.js          # Banco IndexedDB offline, compressão <canvas> e backup de fotos
+│   ├── media-ui.js             # Miniaturas, Lightbox, colagem de kits e upload de fotos
 │   ├── ui-theme.js             # Motor de Temas (Escuro/Claro), 5 acentos (#f472b6 padrão) e Flor de Lótus SVG
-│   ├── ui.js                   # Navegação de abas (Calc, Insumos, Kits, Histórico, Config), badges e Toasts
+│   ├── ui.js                   # Navegação de abas, badges globais e Toasts
 │   ├── modals.js               # Modais assíncronos baseados em Promise
 │   ├── calc.js                 # SSoT matemático de bancada + Calculadora Cockpit com barra de composição
 │   ├── calc-tools.js           # Comparador de canais, simulador de desconto máximo e meta de lucro
 │   ├── sensitivity.js          # Grafo de dependências e motor do Raio-X de Sensibilidade
-│   ├── catalog-state.js        # CRUD de Insumos, busca NFD, paginação, ordenação e Lista de Compras WhatsApp
-│   ├── catalog-ui.js           # Tabela 100% largura, cards mobile, venda avulsa e modal
+│   ├── catalog-state.js        # CRUD de Insumos, busca NFD, ajuste em lote +/- e Lista de Compras WhatsApp
+│   ├── catalog-ui.js           # Tabela 100% largura, barra pendente +/-, cards mobile e venda avulsa
 │   ├── kits-core.js            # Snapshot BOM, capacidade produtiva, saldo físico e defasagem
 │   ├── kits-builder.js         # Construtor de Fichas Técnicas (BOM) e precificação widescreen
-│   ├── kits-ui.js              # Portfólio unificado (Produtos Avulsos & Kits) com duplo estoque
+│   ├── kits-ui.js              # Portfólio unificado (Produtos Avulsos & Kits) e alternador de visão
+│   ├── kits-views.js           # Modos Lista, Vitrine Visual e Preview Rápido
 │   ├── history-state.js        # Lógica de compras (entradas), baixas de insumos/kits e estorno seguro
 │   ├── history-ui.js           # Interface de Histórico (Entradas vs Saídas)
 │   ├── history-modals.js       # Modais operacionais (Nova Compra, Baixa, Montar Kit c/ déficit e Baixar Kit)
-│   ├── sales-state.js          # Motor de vendas multi-item, pagamento simples e estorno seguro
-│   ├── sales-ui.js             # Listagem de vendas, filtros de pagamento e modal de pedido multi-item
-│   ├── clients-state.js        # CRUD CRM de clientes, LTV duplo, recência e Curva ABC dupla
-│   ├── clients-ui.js           # Carteira de clientes, Curva ABC, reativação WhatsApp e ficha completa
-│   ├── backup-io.js            # Backup universal (LOTUS1: + JSON v1/v2), segurança e Safety Undo
+│   ├── sales-state.js          # Motor de vendas multi-item, desconto %/R$, pagamento e estorno seguro
+│   ├── sales-ui.js             # Listagem de vendas, filtros de pagamento e ações rápidas
+│   ├── sales-modal.js          # Modal de pedido multi-item com presets e alerta semafórico de desconto
+│   ├── clients-state.js        # Motor CRM de clientes, saúde, categoria favorita, ABC e roteiros
+│   ├── clients-ui.js           # Carteira de clientes, Curva ABC dupla, A Receber e Reativação
+│   ├── clients-profile.js      # Ficha avançada do cliente, histórico filtrado e Central de Comunicação
+│   ├── backup-io.js            # Backup universal (LOTUS1: + JSON v1/v2 c/ fotos) e Safety Undo
 │   ├── updater-client.js       # Cliente de auto-update via GitHub Releases (Desktop + Android)
 │   ├── config.js               # Configurações (tributação, régua semafórica, diagnóstico e backup)
 │   ├── quick-menu.js           # Central Flutuante Ctrl+K (Calculadora Flutuante + Ações/Busca NFD)
 │   ├── workbench-intel.js      # Faixa de Pulso compacta, Presets de Comissão e Histórico de Custos
+│   ├── dashboard-charts.js     # Gráficos SVG do Dashboard (Categorias + Avulsos vs Kits)
 │   ├── views-shell.js          # Dashboard acionável inicial & shell Clientes (CRM)
 │   └── app.js                  # Bootstrap Lótus, atalhos de teclado (Ctrl+K, Ctrl+1..7) e ciclo de vida
+├── .github/workflows/
+│   └── release.yml             # CI/CD GitHub Actions para builds Windows (.exe) e Android (.apk)
 ├── scripts/
 │   ├── create_icon.ps1         # Gerador do ícone Flor de Lótus em tons de rosa (.png / .ico)
 │   └── generate_android_icons.ps1 # Gerador dos mipmaps do launcher Android
@@ -141,7 +153,7 @@ O sistema de aparência do **Lótus** é persistido no `localStorage` sob a chav
    - Rodar o validador de teto modular: `node build.js`.
    - Atualizar a chave `"version"` no `package.json`.
    - Formatar a mensagem de commit seguindo o padrão convencional: `feat: ... (vX.Y.Z)` ou `fix: ... (vX.Y.Z)`.
-   - Gerar a tag correspondente (`git tag -a vX.Y.Z -m "Release vX.Y.Z"`) ao enviar para o GitHub, alimentando a esteira de Releases do Velopack para atualizações automáticas dos clientes.
+   - Gerar a tag correspondente (`git tag -a vX.Y.Z -m "Release vX.Y.Z"`) ao enviar para o GitHub, acionando o workflow `release.yml` para gerar os instaladores (`electron-updater`) e APK Android.
 
 ---
 
@@ -150,12 +162,10 @@ O sistema de aparência do **Lótus** é persistido no `localStorage` sob a chav
 1. **Navegação Alvo (Opção 2 — Áreas Separadas):**
    - **Desktop Sidebar:** `Dashboard` (tela inicial), `Vendas & Fluxo`, `Produtos & Kits`, `Estoque & Insumos`, `Clientes`, `Calculadora` + `Configurações` ancorada no rodapé (`mt-auto`), além da Central `Ctrl+K` (Calc Flutuante + Ações).
    - **Mobile:** Barra inferior enxuta (`Início`, `Vendas`, `Produtos`, `Clientes` + botão `+` de ação rápida).
-2. **Etapas Aprovadas:**
-   - **Etapa 1 — UX, Navegação & Venda Avulsa:** Reorganizar menus (Opção 2), desacoplar `index.html` (< 400 linhas), adicionar precificação avulsa sobre o mesmo estoque físico (`vendavel_avulso`, preço, comissão e margem) e turbinar a **Calculadora Cockpit** (comparador simultâneo de canais, simulador de desconto máximo e meta de lucro por quantidade), mantendo `Ctrl+K`.
-   - **Etapa 2 — Motor de Vendas & Pagamento Simples:** Pedidos multi-item misturando Kits e Avulsos, CMV/lucro congelados na data, pagamento simples (`status`: Pago/Pendente, `metodo_pagamento`, `data_criacao`, `data_pagamento`), baixa automática e estorno seguro.
-   - **Etapa 3 — CRM de Clientes & Inteligência:** Cadastro enxuto de clientes vinculado às vendas, histórico completo de kits/itens e pagamentos, **LTV** (Faturamento e Lucro Líquido), **Curva ABC** dupla (Clientes e Produtos/Kits) e radar de reativação via WhatsApp.
-   - **Etapa 4 — Dashboard Acionável:** KPIs de faturamento recebido vs. a receber, lucro líquido real, mix por método de pagamento, radar de pendências (estoque crítico, kits defasados, clientes inativos), Mini-ABC e ações rápidas de 1 clique.
-3. **Ideias Futuras (Backlog Pós-v2.0):**
+2. **Marcos Concluídos (`v2.0.0` & `v2.1.0`):**
+   - **v2.0.0 (Etapas 1–4):** Menu em áreas separadas, venda avulsa no estoque físico, Vendas multi-item com pagamento simples, CRM com LTV e Curva ABC dupla, e Dashboard acionável.
+   - **v2.1.0 (Fases 1–6):** Categorias dinâmicas + Base Sexshop, modos Cards/Lista/Vitrine Visual, confirmação em lote `+/-` no estoque, fotos offline em `IndexedDB` + backup de mídia, gráficos SVG de Categorias & Avulsos vs. Kits + desconto `%/R$` com alerta semafórico, e CRM com saúde, roteiros e Central de Comunicação WhatsApp/Instagram.
+3. **Ideias Futuras (Backlog Pós-v2.1):**
    - **Módulo de Encomendas & Agenda de Entregas:** Pedidos sob encomenda com data prevista de entrega, status de preparo e sinal/pagamento parcial.
    - **Calendário de Aniversários & Datas Comemorativas:** Lembretes de reativação para datas especiais de clientes do CRM.
    - **Tabelas de Preço Diferenciadas:** Faixas automáticas Varejo vs. Atacado/Revenda por quantidade mínima.
