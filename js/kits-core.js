@@ -136,53 +136,6 @@ function syncDraftWithCurrentCatalog() {
 }
 
 /**
- * Sugere Preço de Venda do Kit com base em uma margem alvo desejada
- */
-function suggestPriceForKit(targetMargin) {
-    const cmv = getDraftKitCMV();
-    if (cmv <= 0) {
-        showToast('Inclua insumos no kit primeiro para calcular o custo base.', 'error');
-        return;
-    }
-
-    const comVal = Math.max(0, Number(document.getElementById('kit-valor-comissao')?.value) || 0);
-    const marginPct = Number(targetMargin) || appState.config.faixas_margem.atencao || 40.0;
-
-    const sug = suggestPriceByTargetMargin({
-        cmvTotal: cmv,
-        targetMarginPct: marginPct,
-        tipoComissao: kitComissaoType,
-        valorComissao: comVal
-    });
-
-    if (!sug.feasible) {
-        showToast('A soma de margem alvo, impostos e comissões não pode atingir 100%.', 'error');
-        return;
-    }
-
-    const precoInput = document.getElementById('kit-preco-venda');
-    if (precoInput) {
-        precoInput.value = sug.precoSugerido.toFixed(2);
-        if (typeof updateKitPreview === 'function') updateKitPreview();
-        showToast(`Preço sugerido p/ ${formatPercent(marginPct)} de margem: ${formatCurrency(sug.precoSugerido)}!`, 'info');
-    }
-}
-
-/**
- * Arredonda o preço de venda do kit para terminação comercial (.90 ou .00)
- */
-function roundKitSalePrice(ending = 0.90) {
-    const precoInput = document.getElementById('kit-preco-venda');
-    if (!precoInput) return;
-    const current = Number(precoInput.value) || 0;
-    if (current <= 0) return;
-    let rounded = Math.floor(current) + ending;
-    if (rounded < current) rounded += 1;
-    precoInput.value = rounded.toFixed(2);
-    if (typeof updateKitPreview === 'function') updateKitPreview();
-}
-
-/**
  * Exporta os Kits cadastrados com métricas para planilha Excel / CSV (UTF-8 BOM)
  */
 function exportKitsCSV() {
@@ -229,5 +182,25 @@ function exportKitsCSV() {
         URL.revokeObjectURL(url);
     }
     showToast('Planilha de kits exportada (.CSV)!', 'success');
+}
+
+/**
+ * Calcula o capital imobilizado total (Insumos soltos + Kits prontos em prateleira)
+ */
+function computeInventoryCapitalBreakdown() {
+    const itens = Array.isArray(appState.itens) ? appState.itens : [];
+    const kits = Array.isArray(appState.kits) ? appState.kits : [];
+    const insumos = itens.reduce((acc, i) => acc + ((Number(i.custo) || 0) * Math.max(0, Number(i.estoque_atual) || 0)), 0);
+    const kitsProntos = kits.reduce((acc, k) => {
+        const qty = Math.max(0, Number(k.estoque_pronto) || 0);
+        if (qty <= 0) return acc;
+        const unitCmv = (typeof computeKitItemsCMV === 'function' ? computeKitItemsCMV(k.itens_snapshot) : Number(k.custo_total_gravado || 0)) + Math.max(0, Number(k.custo_extra) || 0);
+        return acc + (unitCmv * qty);
+    }, 0);
+    return {
+        insumos: Number(insumos.toFixed(2)),
+        kitsProntos: Number(kitsProntos.toFixed(2)),
+        total: Number((insumos + kitsProntos).toFixed(2))
+    };
 }
 

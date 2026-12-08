@@ -55,7 +55,8 @@ function calculateKitMetrics(arg1, cmvInsumosArg, tipoComissaoArg, valorComissao
 
     const impostoReais = pv * (impPct / 100);
     const comVal = Math.max(0, Number(valorComissao) || 0);
-    const comissaoReais = tipoComissao === 'percentual' ? pv * (comVal / 100) : comVal;
+    const isPct = tipoComissao === 'percentual' || tipoComissao === 'percent';
+    const comissaoReais = isPct ? pv * (comVal / 100) : comVal;
 
     const lucro = pv - cmv - impostoReais - comissaoReais;
     const margem = pv > 0 ? (lucro / pv) * 100 : 0;
@@ -67,7 +68,6 @@ function calculateKitMetrics(arg1, cmvInsumosArg, tipoComissaoArg, valorComissao
 
 /**
  * 3. Retorna as métricas de um Kit salvo recalculando sempre a partir de itens_snapshot + custo_extra
- * Elimina definitivamente o bug de dupla soma sobre custo_total_gravado.
  */
 function getSavedKitMetrics(kit) {
     if (!kit) return calculateKitMetrics({ precoVenda: 0, cmvInsumos: 0 });
@@ -81,6 +81,17 @@ function getSavedKitMetrics(kit) {
     });
 }
 
+function getItemSaleMetrics(item) {
+    if (!item) return calculateKitMetrics({ precoVenda: 0, cmvInsumos: 0 });
+    return calculateKitMetrics({
+        precoVenda: item.preco_venda || 0,
+        cmvInsumos: item.custo || 0,
+        custoExtra: 0,
+        tipoComissao: item.tipo_comissao || 'percentual',
+        valorComissao: item.valor_comissao || 0
+    });
+}
+
 /**
  * 4. Calcula o Preço de Venda reverso necessário para atingir uma Margem Líquida Alvo (%)
  */
@@ -90,8 +101,9 @@ function suggestPriceByTargetMargin({ cmvTotal, targetMarginPct, tipoComissao = 
     const comVal = Math.max(0, Number(valorComissao) || 0);
     const marginPct = Math.max(0, Number(targetMarginPct) || 0);
 
-    const taxasPctTotal = impPct + (tipoComissao === 'percentual' ? comVal : 0) + marginPct;
-    const custoFixoTotal = cmv + (tipoComissao === 'fixo' ? comVal : 0);
+    const isPct = tipoComissao === 'percentual' || tipoComissao === 'percent';
+    const taxasPctTotal = impPct + (isPct ? comVal : 0) + marginPct;
+    const custoFixoTotal = cmv + (!isPct ? comVal : 0);
 
     if (taxasPctTotal >= 99.9) {
         return { feasible: false, precoSugerido: 0, taxasPctTotal };
@@ -104,6 +116,7 @@ if (typeof window !== 'undefined') {
     window.computeKitItemsCMV = computeKitItemsCMV;
     window.calculateKitMetrics = calculateKitMetrics;
     window.getSavedKitMetrics = getSavedKitMetrics;
+    window.getItemSaleMetrics = getItemSaleMetrics;
     window.suggestPriceByTargetMargin = suggestPriceByTargetMargin;
 }
 
@@ -236,7 +249,6 @@ function runQuickCalc() {
     if (alertBox) alertBox.classList.add('hidden');
 
     let precoVenda = 0;
-    const mainResultEl = document.getElementById('calc-main-result-value');
 
     if (calcMode === 'A') {
         const elPreco = document.getElementById('calc-preco');
@@ -334,6 +346,9 @@ function runQuickCalc() {
         const dedPct = pvSafe > 0 ? ((totalDeducoes / pvSafe) * 100) : 0;
         legendEl.textContent = `CMV ${cmvPct.toFixed(0)}% • Deduções ${dedPct.toFixed(0)}% • Lucro ${lucPctBar.toFixed(0)}%`;
     }
+    if (typeof updateCalcAdvancedTools === 'function') {
+        updateCalcAdvancedTools(m, { cmv: custo, pv: m.pv, impPct: impostoPct, tipoComissao: calcComissaoType, valorComissao: comissaoInput });
+    }
 }
 
 function copyCalcPrice() {
@@ -348,50 +363,6 @@ function copyCalcPrice() {
     } else {
         showToast(`Preço: ${txt}`, 'info');
     }
-}
-
-/**
- * Salva o insumo simulado usando Modal Assíncrono (sem window.prompt)
- */
-async function saveSimulatedAsInsumo() {
-    const elCusto = document.getElementById('calc-custo');
-    const custo = Math.max(0, Number(elCusto ? elCusto.value : 0) || 0);
-
-    const formValues = await openPromptModal({
-        title: 'Salvar Custo como Insumo',
-        subtitle: `Custo unitário simulado: ${formatCurrency(custo)}`,
-        icon: 'package-plus',
-        confirmText: 'Cadastrar no Catálogo',
-        fields: [
-            { name: 'nome', label: 'Nome do Insumo *', type: 'text', defaultValue: '', placeholder: 'Ex: Vela Aromática 100g', required: true },
-            { name: 'categoria', label: 'Categoria', type: 'select', defaultValue: 'Produto', options: [
-                { value: 'Produto', label: 'Produto' },
-                { value: 'Embalagem', label: 'Embalagem' },
-                { value: 'Brinde', label: 'Brinde' },
-                { value: 'Etiqueta', label: 'Etiqueta' },
-                { value: 'Outro', label: 'Outro' }
-            ]},
-            { name: 'estoque_atual', label: 'Estoque Inicial (un)', type: 'number', defaultValue: 10, min: 0, step: 1 },
-            { name: 'estoque_minimo', label: 'Estoque Mínimo de Alerta', type: 'number', defaultValue: 5, min: 0, step: 1 }
-        ]
-    });
-
-    if (!formValues || !formValues.nome) return;
-
-    const newItem = {
-        id: generateId('item'),
-        nome: formValues.nome,
-        categoria: formValues.categoria || 'Produto',
-        unidade: 'un',
-        custo: custo,
-        estoque_atual: Math.max(0, Number(formValues.estoque_atual) || 0),
-        estoque_minimo: Math.max(0, Number(formValues.estoque_minimo) || 5)
-    };
-
-    appState.itens.unshift(newItem);
-    saveState(true);
-    showToast(`"${newItem.nome}" adicionado ao Catálogo!`);
-    switchTab('itens');
 }
 
 /**

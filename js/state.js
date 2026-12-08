@@ -20,6 +20,8 @@ var appState = {
     config: { ...DEFAULT_CONFIG },
     itens: [],
     kits: [],
+    vendas: [],
+    clientes: [],
     lote_atual: {
         quantidades_kits: {},
         quantidades_itens: {},
@@ -38,16 +40,30 @@ if (typeof window !== 'undefined') {
     window.appState = appState;
 }
 
+/**
+ * Normaliza item do catálogo preservando campos legados e habilitando Venda Avulsa
+ */
+function normalizeCatalogItem(item) {
+    if (!item || typeof item !== 'object') return item;
+    return {
+        ...item,
+        vendavel_avulso: Boolean(item.vendavel_avulso),
+        preco_venda: Math.max(0, Number(item.preco_venda || 0)),
+        tipo_comissao: item.tipo_comissao === 'fixo' ? 'fixo' : 'percentual',
+        valor_comissao: Math.max(0, Number(item.valor_comissao || 0))
+    };
+}
+
 const DEMO_DATA = {
     itens: [
-        { id: 'item_demo_1', nome: 'Sacola Kraft Personalizada M', categoria: 'Embalagem', unidade: 'un', custo: 1.80, estoque_atual: 45, estoque_minimo: 10 },
-        { id: 'item_demo_2', nome: 'Fita de Cetim Dourada 50cm', categoria: 'Embalagem', unidade: 'un', custo: 0.60, estoque_atual: 80, estoque_minimo: 20 },
-        { id: 'item_demo_3', nome: 'Tag com Cordão de Juta', categoria: 'Etiqueta', unidade: 'un', custo: 0.40, estoque_atual: 100, estoque_minimo: 30 },
-        { id: 'item_demo_4', nome: 'Vela Aromática Vanilla 100g', categoria: 'Produto', unidade: 'un', custo: 12.50, estoque_atual: 12, estoque_minimo: 5 },
-        { id: 'item_demo_5', nome: 'Sabonete Artesanal de Lavanda 90g', categoria: 'Produto', unidade: 'un', custo: 4.20, estoque_atual: 25, estoque_minimo: 10 },
-        { id: 'item_demo_6', nome: 'Hidratante Corporal 120ml', categoria: 'Produto', unidade: 'un', custo: 14.00, estoque_atual: 8, estoque_minimo: 5 },
-        { id: 'item_demo_7', nome: 'Mini Difusor de Ambiente 50ml', categoria: 'Produto', unidade: 'un', custo: 9.80, estoque_atual: 15, estoque_minimo: 5 },
-        { id: 'item_demo_8', nome: 'Mini Espátula de Madeira', categoria: 'Brinde', unidade: 'un', custo: 0.90, estoque_atual: 30, estoque_minimo: 10 }
+        { id: 'item_demo_1', nome: 'Sacola Kraft Personalizada M', categoria: 'Embalagem', unidade: 'un', custo: 1.80, estoque_atual: 45, estoque_minimo: 10, vendavel_avulso: false, preco_venda: 0, tipo_comissao: 'percentual', valor_comissao: 0 },
+        { id: 'item_demo_2', nome: 'Fita de Cetim Dourada 50cm', categoria: 'Embalagem', unidade: 'un', custo: 0.60, estoque_atual: 80, estoque_minimo: 20, vendavel_avulso: false, preco_venda: 0, tipo_comissao: 'percentual', valor_comissao: 0 },
+        { id: 'item_demo_3', nome: 'Tag com Cordão de Juta', categoria: 'Etiqueta', unidade: 'un', custo: 0.40, estoque_atual: 100, estoque_minimo: 30, vendavel_avulso: false, preco_venda: 0, tipo_comissao: 'percentual', valor_comissao: 0 },
+        { id: 'item_demo_4', nome: 'Vela Aromática Vanilla 100g', categoria: 'Produto', unidade: 'un', custo: 12.50, estoque_atual: 12, estoque_minimo: 5, vendavel_avulso: true, preco_venda: 38.00, tipo_comissao: 'percentual', valor_comissao: 5.0 },
+        { id: 'item_demo_5', nome: 'Sabonete Artesanal de Lavanda 90g', categoria: 'Produto', unidade: 'un', custo: 4.20, estoque_atual: 25, estoque_minimo: 10, vendavel_avulso: true, preco_venda: 16.00, tipo_comissao: 'percentual', valor_comissao: 5.0 },
+        { id: 'item_demo_6', nome: 'Hidratante Corporal 120ml', categoria: 'Produto', unidade: 'un', custo: 14.00, estoque_atual: 8, estoque_minimo: 5, vendavel_avulso: true, preco_venda: 42.00, tipo_comissao: 'percentual', valor_comissao: 5.0 },
+        { id: 'item_demo_7', nome: 'Mini Difusor de Ambiente 50ml', categoria: 'Produto', unidade: 'un', custo: 9.80, estoque_atual: 15, estoque_minimo: 5, vendavel_avulso: true, preco_venda: 32.00, tipo_comissao: 'percentual', valor_comissao: 5.0 },
+        { id: 'item_demo_8', nome: 'Mini Espátula de Madeira', categoria: 'Brinde', unidade: 'un', custo: 0.90, estoque_atual: 30, estoque_minimo: 10, vendavel_avulso: false, preco_venda: 0, tipo_comissao: 'percentual', valor_comissao: 0 }
     ],
     kits: [
         {
@@ -126,6 +142,86 @@ const DEMO_DATA = {
             ],
             estornado: false
         }
+    ],
+    vendas: [
+        {
+            id: 'venda_demo_1',
+            data_criacao: new Date(Date.now() - 86400000 * 1).toISOString(),
+            cliente_id: 'cli_demo_1',
+            cliente_nome: 'Mariana Souza',
+            canal: 'Balcão 0%',
+            tipo_comissao: 'percentual',
+            valor_comissao: 0,
+            aliquota_imposto: 6,
+            desconto: 0,
+            valor_bruto: 96.00,
+            valor_total: 96.00,
+            cmv_total: 33.00,
+            imposto_total: 5.76,
+            comissao_total: 0,
+            lucro_liquido: 57.24,
+            margem_real: 59.63,
+            itens: [
+                { tipo: 'kit', ref_id: 'kit_demo_1', nome: 'Kit Banho & Aroma Relaxante', unidade: 'un', quantidade: 1, preco_unitario: 58.00, custo_unitario: 20.50, subtotal_venda: 58.00, subtotal_cmv: 20.50, origem_estoque: { prateleira_usada: 1, insumos_baixados: [] } },
+                { tipo: 'avulso', ref_id: 'item_demo_4', nome: 'Vela Aromática Vanilla 100g', unidade: 'un', quantidade: 1, preco_unitario: 38.00, custo_unitario: 12.50, subtotal_venda: 38.00, subtotal_cmv: 12.50, origem_estoque: { prateleira_usada: 0, insumos_baixados: [{ item_id: 'item_demo_4', quantidade: 1 }] } }
+            ],
+            pagamento: { status: 'pago', metodo: 'Pix', data_criacao: new Date(Date.now() - 86400000 * 1).toISOString(), data_pagamento: new Date(Date.now() - 86400000 * 1).toISOString() },
+            observacoes: 'Embalagem para presente',
+            estornado: false
+        },
+        {
+            id: 'venda_demo_2',
+            data_criacao: new Date(Date.now() - 3600000 * 4).toISOString(),
+            cliente_id: 'cli_demo_2',
+            cliente_nome: 'Camila Ferreira',
+            canal: 'Cartão 4%',
+            tipo_comissao: 'percentual',
+            valor_comissao: 4,
+            aliquota_imposto: 6,
+            desconto: 0,
+            valor_bruto: 42.00,
+            valor_total: 42.00,
+            cmv_total: 14.00,
+            imposto_total: 2.52,
+            comissao_total: 1.68,
+            lucro_liquido: 23.80,
+            margem_real: 56.67,
+            itens: [
+                { tipo: 'avulso', ref_id: 'item_demo_6', nome: 'Hidratante Corporal 120ml', unidade: 'un', quantidade: 1, preco_unitario: 42.00, custo_unitario: 14.00, subtotal_venda: 42.00, subtotal_cmv: 14.00, origem_estoque: { prateleira_usada: 0, insumos_baixados: [{ item_id: 'item_demo_6', quantidade: 1 }] } }
+            ],
+            pagamento: { status: 'pendente', metodo: 'Cartão Crédito', data_criacao: new Date(Date.now() - 3600000 * 4).toISOString(), data_pagamento: null },
+            observacoes: 'Aguardando confirmação do link',
+            estornado: false
+        },
+        {
+            id: 'venda_demo_3',
+            data_criacao: new Date(Date.now() - 86400000 * 45).toISOString(),
+            cliente_id: 'cli_demo_3',
+            cliente_nome: 'Beatriz Lima',
+            canal: 'Balcão 0%',
+            tipo_comissao: 'percentual',
+            valor_comissao: 0,
+            aliquota_imposto: 6,
+            desconto: 0,
+            valor_bruto: 32.00,
+            valor_total: 32.00,
+            cmv_total: 14.90,
+            imposto_total: 1.92,
+            comissao_total: 0,
+            lucro_liquido: 15.18,
+            margem_real: 47.44,
+            itens: [
+                { tipo: 'kit', ref_id: 'kit_demo_3', nome: 'Lembrancinha Aromática Duo', unidade: 'un', quantidade: 1, preco_unitario: 32.00, custo_unitario: 14.90, subtotal_venda: 32.00, subtotal_cmv: 14.90, origem_estoque: { prateleira_usada: 1, insumos_baixados: [] } }
+            ],
+            pagamento: { status: 'pago', metodo: 'Dinheiro', data_criacao: new Date(Date.now() - 86400000 * 45).toISOString(), data_pagamento: new Date(Date.now() - 86400000 * 45).toISOString() },
+            observacoes: 'Feira local',
+            estornado: false
+        }
+    ],
+    clientes: [
+        { id: 'cli_demo_1', nome: 'Mariana Souza', telefone: '(11) 99123-4567', instagram: '@mari.souza', cidade: 'São Paulo', origem: 'Instagram', tags: ['VIP', 'Recorrente'], notas: 'Adora aromas de baunilha e embalagem para presente', data_cadastro: new Date(Date.now() - 86400000 * 20).toISOString() },
+        { id: 'cli_demo_2', nome: 'Camila Ferreira', telefone: '(11) 98765-4321', instagram: '@camila.f', cidade: 'Campinas', origem: 'WhatsApp', tags: ['Hidratantes'], notas: '', data_cadastro: new Date(Date.now() - 86400000 * 10).toISOString() },
+        { id: 'cli_demo_3', nome: 'Beatriz Lima', telefone: '(21) 99888-7766', instagram: '@bialima', cidade: 'Rio de Janeiro', origem: 'Loja / Feira', tags: ['Lembrancinhas'], notas: 'Comprou lembrancinhas em evento', data_cadastro: new Date(Date.now() - 86400000 * 50).toISOString() }
     ]
 };
 
@@ -146,8 +242,11 @@ function loadState() {
                     ideal: Number(parsed?.config?.faixas_margem?.ideal ?? DEFAULT_CONFIG.faixas_margem.ideal)
                 }
             };
-            appState.itens = Array.isArray(parsed?.itens) ? parsed.itens : [];
+            appState.itens = Array.isArray(parsed?.itens) ? parsed.itens.map(normalizeCatalogItem) : [];
             appState.kits = Array.isArray(parsed?.kits) ? parsed.kits.map(k => ({ ...k, estoque_pronto: Number(k.estoque_pronto || 0) })) : [];
+            appState.vendas = Array.isArray(parsed?.vendas) ? parsed.vendas : [];
+            const normCli = typeof normalizeClientRecord === 'function' ? normalizeClientRecord : (c => c);
+            appState.clientes = Array.isArray(parsed?.clientes) ? parsed.clientes.map(normCli) : [];
             if (parsed?.lote_atual && typeof parsed.lote_atual === 'object') {
                 appState.lote_atual = {
                     quantidades_kits: parsed.lote_atual.quantidades_kits || parsed.lote_atual.quantidades || {},
@@ -198,8 +297,10 @@ function saveState(updateUI = true) {
  * Carrega a base com dados de demonstração
  */
 function loadDemoData(notify = true) {
-    appState.itens = JSON.parse(JSON.stringify(DEMO_DATA.itens));
+    appState.itens = JSON.parse(JSON.stringify(DEMO_DATA.itens)).map(normalizeCatalogItem);
     appState.kits = JSON.parse(JSON.stringify(DEMO_DATA.kits));
+    appState.vendas = JSON.parse(JSON.stringify(DEMO_DATA.vendas || []));
+    appState.clientes = JSON.parse(JSON.stringify(DEMO_DATA.clientes || []));
     appState.historico_compras = JSON.parse(JSON.stringify(DEMO_DATA.historico_compras || []));
     appState.historico_baixas = JSON.parse(JSON.stringify(DEMO_DATA.historico_baixas || []));
     saveState(true);

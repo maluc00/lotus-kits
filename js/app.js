@@ -22,8 +22,8 @@ window.addEventListener('DOMContentLoaded', () => {
         calcImp.value = appState.config.aliquota_imposto;
     }
 
-    // 5. Abre a aba inicial (Calculadora de Bancada)
-    switchTab('calc');
+    // 5. Abre a aba inicial (Dashboard Lótus)
+    switchTab('dashboard');
 
     // 6. Atalhos de Teclado Globais (Desktop Power User)
     window.addEventListener('keydown', (e) => {
@@ -34,9 +34,17 @@ window.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        // Ctrl/Cmd + 1..5: Troca de Abas
-        if ((e.ctrlKey || e.metaKey) && e.key >= '1' && e.key <= '5') {
-            const tabs = ['calc', 'itens', 'kits', 'historico', 'config'];
+        // Alt+1 / Alt+2 quando Central Ctrl+K aberta: troca entre Calc Flutuante e Ações
+        const quickBd = document.getElementById('quick-menu-backdrop');
+        if (quickBd && !quickBd.classList.contains('hidden') && e.altKey && (e.key === '1' || e.key === '2')) {
+            e.preventDefault();
+            if (typeof switchQuickMenuTab === 'function') switchQuickMenuTab(e.key === '1' ? 'calc' : 'actions');
+            return;
+        }
+
+        // Ctrl/Cmd + 1..7: Troca de Abas (Calculadora logo abaixo do Dashboard)
+        if ((e.ctrlKey || e.metaKey) && e.key >= '1' && e.key <= '7') {
+            const tabs = ['dashboard', 'calc', 'historico', 'kits', 'itens', 'clientes', 'config'];
             const targetTab = tabs[parseInt(e.key, 10) - 1];
             if (targetTab && typeof switchTab === 'function') {
                 e.preventDefault();
@@ -59,7 +67,8 @@ window.addEventListener('DOMContentLoaded', () => {
             const searchMap = {
                 itens: 'catalog-search',
                 kits: 'filter-kit-search',
-                historico: 'history-search-input'
+                historico: 'history-search-input',
+                clientes: 'clients-search-input'
             };
             const activeInputId = searchMap[typeof activeTab !== 'undefined' ? activeTab : ''];
             if (activeInputId) {
@@ -79,8 +88,8 @@ window.addEventListener('DOMContentLoaded', () => {
             if (typeof closeAnyOpenModal === 'function' && closeAnyOpenModal()) {
                 return;
             }
-            if (typeof activeTab !== 'undefined' && activeTab !== 'calc') {
-                switchTab('calc');
+            if (typeof activeTab !== 'undefined' && activeTab !== 'dashboard') {
+                switchTab('dashboard');
                 return;
             }
             window.Capacitor.Plugins.App.exitApp();

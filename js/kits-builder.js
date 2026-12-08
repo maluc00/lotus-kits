@@ -275,6 +275,11 @@ function suggestPriceForKit(targetMarginPct) {
     const rawCMV = computeKitItemsCMV(draftKitItems);
     const custoExtra = Math.max(0, Number(document.getElementById('kit-custo-extra')?.value) || 0);
     const cmvTotal = rawCMV + custoExtra;
+    if (cmvTotal <= 0) {
+        showToast('Inclua insumos no kit primeiro para calcular o custo base.', 'error');
+        return;
+    }
+
     const comissaoVal = Math.max(0, Number(document.getElementById('kit-comissao')?.value || document.getElementById('kit-comissao-val')?.value) || 0);
 
     const sug = suggestPriceByTargetMargin({
@@ -290,8 +295,11 @@ function suggestPriceForKit(targetMarginPct) {
     }
 
     const precoInput = document.getElementById('kit-preco') || document.getElementById('kit-preco-venda');
-    if (precoInput) precoInput.value = sug.precoSugerido.toFixed(2);
-    updateKitPreview();
+    if (precoInput) {
+        precoInput.value = sug.precoSugerido.toFixed(2);
+        updateKitPreview();
+        showToast(`Preço sugerido p/ ${formatPercent(targetMarginPct)} de margem: ${formatCurrency(sug.precoSugerido)}!`, 'info');
+    }
 }
 
 function roundKitSalePrice(ending) {
@@ -339,6 +347,10 @@ function saveKit() {
         showToast('Inclua ao menos um insumo na ficha técnica do kit.', 'error');
         return;
     }
+    if (preco <= 0) {
+        showToast('Informe um Preço de Venda maior que R$ 0,00 para o kit.', 'error');
+        return;
+    }
 
     const cmvInsumos = computeKitItemsCMV(draftKitItems);
     const custoTotalGravado = cmvInsumos + custoExtra;
@@ -354,6 +366,7 @@ function saveKit() {
                 valor_comissao: comissao,
                 custo_extra: custoExtra,
                 custo_total_gravado: custoTotalGravado,
+                estoque_pronto: Number(appState.kits[idx].estoque_pronto || 0),
                 itens_snapshot: JSON.parse(JSON.stringify(draftKitItems))
             };
             showToast(`Kit "${nome}" atualizado com sucesso!`);
@@ -367,6 +380,7 @@ function saveKit() {
             valor_comissao: comissao,
             custo_extra: custoExtra,
             custo_total_gravado: custoTotalGravado,
+            estoque_pronto: 0,
             itens_snapshot: JSON.parse(JSON.stringify(draftKitItems))
         };
         appState.kits.unshift(newKit);

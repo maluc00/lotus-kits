@@ -27,9 +27,13 @@ function renderDatabaseDiagnostics() {
 
     const totalItens = appState.itens.length;
     const totalKits = appState.kits.length;
+    const totalVendas = (appState.vendas || []).filter(v => !v.estornado).length;
+    const totalClientes = (appState.clientes || []).length;
     const totalCompras = (appState.historico_compras || []).length;
     const totalBaixas = (appState.historico_baixas || []).length;
-    const capitalEstoque = appState.itens.reduce((acc, i) => acc + ((Number(i.custo) || 0) * (Number(i.estoque_atual) || 0)), 0);
+    const capitalEstoque = typeof computeInventoryCapitalBreakdown === 'function'
+        ? computeInventoryCapitalBreakdown().total
+        : appState.itens.reduce((acc, i) => acc + ((Number(i.custo) || 0) * (Number(i.estoque_atual) || 0)), 0);
 
     // Auditoria de Status do Backup (> 7 dias alerta)
     let backupStatusHtml = '';
@@ -63,21 +67,29 @@ function renderDatabaseDiagnostics() {
     }
 
     diagEl.innerHTML = `
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center w-full">
-            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-center w-full">
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
+                <span class="text-[10px] uppercase text-slate-400 block font-semibold">Vendas</span>
+                <strong class="text-base font-bold text-lotus-accent">${totalVendas}</strong>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
+                <span class="text-[10px] uppercase text-slate-400 block font-semibold">Clientes</span>
+                <strong class="text-base font-bold text-slate-800 dark:text-slate-100">${totalClientes}</strong>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
                 <span class="text-[10px] uppercase text-slate-400 block font-semibold">Insumos</span>
                 <strong class="text-base font-bold text-slate-800 dark:text-slate-100">${totalItens}</strong>
             </div>
-            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
-                <span class="text-[10px] uppercase text-slate-400 block font-semibold">Kits Ficha BOM</span>
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
+                <span class="text-[10px] uppercase text-slate-400 block font-semibold">Kits BOM</span>
                 <strong class="text-base font-bold text-slate-800 dark:text-slate-100">${totalKits}</strong>
             </div>
-            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
-                <span class="text-[10px] uppercase text-slate-400 block font-semibold">Compras (Entradas)</span>
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
+                <span class="text-[10px] uppercase text-slate-400 block font-semibold">Compras</span>
                 <strong class="text-base font-bold text-emerald-500">${totalCompras}</strong>
             </div>
-            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
-                <span class="text-[10px] uppercase text-slate-400 block font-semibold">Saídas & Baixas</span>
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
+                <span class="text-[10px] uppercase text-slate-400 block font-semibold">Saídas</span>
                 <strong class="text-base font-bold text-rose-500">${totalBaixas}</strong>
             </div>
         </div>
@@ -110,7 +122,16 @@ function saveConfigParams(e) {
     appState.config.aliquota_imposto = imp;
     appState.config.faixas_margem = { critica, atencao, ideal };
 
+    const calcImpEl = document.getElementById('calc-imposto');
+    if (calcImpEl) calcImpEl.value = imp;
+    const popImpEl = document.getElementById('pop-calc-imposto');
+    if (popImpEl) {
+        popImpEl.value = String(imp);
+        popImpEl.dataset.syncedTax = String(imp);
+    }
+
     saveState(true);
+    if (typeof runQuickCalc === 'function') runQuickCalc();
     refreshAllViews();
     showToast('Parâmetros e régua de semáforo salvos com sucesso!');
 }
@@ -118,7 +139,7 @@ function saveConfigParams(e) {
 function openClearAllModal() {
     openCustomModal(
         'Limpar Todos os Dados do Lótus?',
-        'Esta ação apagará permanentemente todos os insumos, kits, lotes e históricos deste dispositivo. Exporte um backup antes de prosseguir.',
+        'Esta ação apagará permanentemente todas as vendas, clientes, insumos, kits e históricos deste dispositivo. Exporte um backup antes de prosseguir.',
         () => {
             const confirmInput = document.getElementById('modal-confirm-input');
             const confirmText = (confirmInput ? confirmInput.value : '').trim().toUpperCase();
@@ -130,6 +151,8 @@ function openClearAllModal() {
 
             appState.itens = [];
             appState.kits = [];
+            appState.vendas = [];
+            appState.clientes = [];
             appState.lote_atual = {
                 quantidades_kits: {},
                 quantidades_itens: {},

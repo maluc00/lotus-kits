@@ -155,7 +155,7 @@ function openSensitivityModal(report) {
             return;
         }
 
-        container.classList.remove('max-w-md');
+        container.classList.remove('max-w-md', 'max-w-lg', 'max-w-xl');
         container.classList.add('max-w-2xl');
 
         const isIncrease = report.custoCatalogoNovo > report.custoCatalogoAntigo;
@@ -218,13 +218,13 @@ function openSensitivityModal(report) {
                 </div>
 
                 <div class="flex flex-col sm:flex-row sm:items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-                    <button type="button" onclick="resolveSensitivityAction('catalog_only')" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold transition">
+                    <button type="button" onclick="resolveSensitivityAction('catalog_only')" class="lotus-btn-ghost text-xs">
                         Apenas Catálogo (Congelar Kits)
                     </button>
-                    <button type="button" onclick="resolveSensitivityAction('update_snapshots')" class="px-3.5 py-2 rounded-xl bg-slate-800 dark:bg-slate-700 hover:opacity-90 text-white text-xs font-semibold transition">
+                    <button type="button" onclick="resolveSensitivityAction('update_snapshots')" class="lotus-btn-secondary text-xs">
                         Atualizar Custos nos Kits
                     </button>
-                    <button type="button" onclick="resolveSensitivityAction('update_both')" class="px-3.5 py-2 rounded-xl bg-lotus-accent text-xs font-bold shadow-sm transition">
+                    <button type="button" onclick="resolveSensitivityAction('update_both')" class="lotus-btn-primary text-xs">
                         Atualizar Custos + Reajustar Preços
                     </button>
                 </div>

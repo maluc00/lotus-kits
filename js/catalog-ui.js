@@ -5,6 +5,19 @@
  */
 
 /**
+ * Gera menu ⋯ reutilizável para ações ocasionais do insumo
+ */
+function buildCatalogItemMenu(item, prefix) {
+    if (typeof buildLotusOverflowMenu !== 'function') return '';
+    return buildLotusOverflowMenu(`item-menu-${prefix}-${item.id}`, [
+        { label: 'Baixa Manual (Perda/Amostra)', icon: 'arrow-down-circle', onclick: `openBaixaInsumoModal('${item.id}')` },
+        { label: 'Histórico de Custo', icon: 'trending-up', onclick: `openItemCostHistoryModal('${item.id}')` },
+        { label: 'Duplicar', icon: 'copy', onclick: `duplicateCatalogItem('${item.id}')` },
+        { label: 'Excluir', icon: 'trash-2', onclick: `confirmDeleteItem('${item.id}')`, danger: true, dividerBefore: true }
+    ], { ariaLabel: `Ações de ${item.nome}` });
+}
+
+/**
  * Renderiza a tabela do Catálogo de Insumos em largura total (100%) com paginação
  */
 function renderItensList() {
@@ -34,11 +47,11 @@ function renderItensList() {
                 </div>
                 <h4 class="font-bold text-base">Nenhum insumo cadastrado</h4>
                 <p class="text-xs text-slate-400 max-w-sm mx-auto mt-1 mb-5">Cadastre matérias-primas, produtos, embalagens e brindes para compor seus kits e planejar lotes.</p>
-                <div class="flex items-center justify-center gap-3">
-                    <button type="button" onclick="openInsumoModal()" class="px-4 py-2.5 rounded-xl bg-lotus-accent text-white text-xs font-semibold shadow-sm inline-flex items-center gap-2">
-                        <i data-lucide="plus" class="w-4 h-4"></i> Cadastrar Primeiro Insumo
+                <div class="flex flex-wrap items-center justify-center gap-3">
+                    <button type="button" onclick="openInsumoModal()" class="lotus-btn-secondary">
+                        <i data-lucide="plus" class="w-4 h-4 text-lotus-accent"></i> Cadastrar Primeiro Insumo
                     </button>
-                    <button type="button" onclick="loadDemoData()" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition inline-flex items-center gap-1.5">
+                    <button type="button" onclick="loadDemoData()" class="lotus-btn-secondary">
                         <i data-lucide="sparkles" class="w-4 h-4 text-lotus-accent"></i> Carregar Exemplo
                     </button>
                 </div>
@@ -66,38 +79,39 @@ function renderItensList() {
         const estMin = Number(item.estoque_minimo ?? 5);
         const isLowStock = estAtual <= estMin;
         const unit = item.unidade || 'un';
+        const avulsoBadge = item.vendavel_avulso
+            ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-lotus-soft border text-lotus-accent whitespace-nowrap shrink-0">Avulso • ${formatCurrency(item.preco_venda || 0)}</span>`
+            : '';
         return `
             <div class="p-4 space-y-3">
                 <div class="flex items-start justify-between gap-2">
                     <div class="min-w-0 flex-1">
                         <span class="font-bold text-sm text-slate-900 dark:text-white block truncate">${escapeHtml(item.nome)}</span>
-                        <div class="flex items-center gap-2 mt-1">${getCategoryBadge(item.categoria)}<span class="text-[11px] text-slate-400">${usage > 0 ? `${usage} kit(s)` : 'Avulso'}</span></div>
+                        <div class="flex flex-wrap items-center gap-1.5 mt-1">${getCategoryBadge(item.categoria)}${avulsoBadge}<span class="text-[11px] text-slate-400">${usage > 0 ? `${usage} kit(s)` : 'Sem kit'}</span></div>
                     </div>
                     <div class="text-right shrink-0">
                         <span class="text-[10px] text-slate-400 block uppercase">Custo</span>
-                        <button type="button" onclick="openItemCostHistoryModal('${item.id}')" class="text-sm font-bold text-slate-900 dark:text-white hover:text-lotus-accent transition inline-flex items-center gap-1" title="Ver histórico de custo">${formatCurrency(item.custo)}/${escapeHtml(unit)}${(item.historico_custos || []).length > 0 ? '<i data-lucide="trending-up" class="w-3 h-3 text-lotus-accent"></i>' : ''}</button>
+                        <span class="text-sm font-bold text-slate-900 dark:text-white inline-flex items-center gap-1">${formatCurrency(item.custo)}/${escapeHtml(unit)}${(item.historico_custos || []).length > 0 ? '<i data-lucide="trending-up" class="w-3 h-3 text-lotus-accent"></i>' : ''}</span>
                     </div>
                 </div>
                 <div class="flex items-center justify-between gap-2 pt-1">
                     <div class="inline-flex items-center gap-1.5">
-                        <button type="button" onclick="quickStepItemStock('${item.id}', -1)" class="btn-press w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-sm flex items-center justify-center" aria-label="Reduzir estoque de ${escapeHtml(item.nome)}">-</button>
+                        <button type="button" onclick="quickStepItemStock('${item.id}', -1)" class="btn-press w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-sm flex items-center justify-center" title="Ajuste rápido de inventário (-1) — não gera venda/compra" aria-label="Reduzir estoque de ${escapeHtml(item.nome)}">-</button>
                         <span class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 ${isLowStock ? 'bg-amber-500/15 text-amber-500 border border-amber-500/30' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}">${formatQty(estAtual, unit)} ${escapeHtml(unit)}</span>
-                        <button type="button" onclick="quickStepItemStock('${item.id}', 1)" class="btn-press w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-sm flex items-center justify-center" aria-label="Adicionar estoque de ${escapeHtml(item.nome)}">+</button>
+                        <button type="button" onclick="quickStepItemStock('${item.id}', 1)" class="btn-press w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-sm flex items-center justify-center" title="Ajuste rápido de inventário (+1) — não gera venda/compra" aria-label="Adicionar estoque de ${escapeHtml(item.nome)}">+</button>
                     </div>
-                    <div class="inline-flex items-center gap-1">
-                        <button type="button" onclick="openBaixaInsumoModal('${item.id}')" class="btn-press p-2 rounded-xl bg-amber-500/10 text-amber-500" aria-label="Baixa de ${escapeHtml(item.nome)}"><i data-lucide="arrow-down-circle" class="w-4 h-4"></i></button>
-                        <button type="button" onclick="openInsumoModal('${item.id}')" class="btn-press p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500" aria-label="Editar ${escapeHtml(item.nome)}"><i data-lucide="pencil" class="w-4 h-4"></i></button>
-                        <button type="button" onclick="duplicateCatalogItem('${item.id}')" class="btn-press p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500" aria-label="Duplicar ${escapeHtml(item.nome)}"><i data-lucide="copy" class="w-4 h-4"></i></button>
-                        <button type="button" onclick="confirmDeleteItem('${item.id}')" class="btn-press p-2 rounded-xl bg-rose-500/10 text-rose-500" aria-label="Excluir ${escapeHtml(item.nome)}"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    <div class="inline-flex items-center gap-1.5">
+                        <button type="button" onclick="openInsumoModal('${item.id}')" class="lotus-btn-secondary px-3 py-1.5" aria-label="Editar ${escapeHtml(item.nome)}"><i data-lucide="pencil" class="w-3.5 h-3.5"></i> Editar</button>
+                        ${buildCatalogItemMenu(item, 'mob')}
                     </div>
                 </div>
             </div>`;
     }).join('');
 
     container.innerHTML = `
-        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
             <div class="md:hidden divide-y divide-slate-100 dark:divide-slate-800/70">${mobileCardsHtml}</div>
-            <div class="hidden md:block overflow-x-auto">
+            <div class="hidden md:block overflow-x-auto rounded-t-2xl">
                 <table class="w-full text-left border-collapse min-w-[700px]">
                     <thead>
                         <tr class="bg-slate-50/90 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase tracking-wider text-slate-400 whitespace-nowrap">
@@ -116,26 +130,30 @@ function renderItensList() {
                             const estMin = Number(item.estoque_minimo ?? 5);
                             const isLowStock = estAtual <= estMin;
                             const unit = item.unidade || 'un';
+                            const avulsoBadgeDesk = item.vendavel_avulso
+                                ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-lotus-soft border text-lotus-accent whitespace-nowrap shrink-0">Avulso • ${formatCurrency(item.preco_venda || 0)}</span>`
+                                : '';
 
                             return `
                                 <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
                                     <td class="py-3.5 px-4 font-medium">
-                                        <div class="flex items-center gap-2">
+                                        <div class="flex items-center gap-2 flex-wrap">
                                             <span class="font-semibold text-slate-900 dark:text-white">${escapeHtml(item.nome)}</span>
                                             <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-400 font-normal shrink-0">
                                                 ${escapeHtml(unit)}
                                             </span>
+                                            ${avulsoBadgeDesk}
                                         </div>
                                     </td>
                                     <td class="py-3.5 px-3">${getCategoryBadge(item.categoria)}</td>
                                     <td class="py-3.5 px-3 text-center">
                                         <div class="inline-flex items-center gap-1.5">
-                                            <button type="button" onclick="quickStepItemStock('${item.id}', -1)" class="btn-press w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs transition flex items-center justify-center" title="Reduzir 1" aria-label="Reduzir 1 unidade do estoque de ${escapeHtml(item.nome)}">-</button>
+                                            <button type="button" onclick="quickStepItemStock('${item.id}', -1)" class="btn-press w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs transition flex items-center justify-center" title="Ajuste rápido de inventário (-1) — não gera venda/compra" aria-label="Reduzir 1 unidade do estoque de ${escapeHtml(item.nome)}">-</button>
                                             <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 ${isLowStock ? 'bg-amber-500/15 text-amber-500 dark:text-amber-400 border border-amber-500/30' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}" title="Mínimo de Alerta: ${estMin} ${unit}">
                                                 ${isLowStock ? '<span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse shrink-0"></span>' : ''}
                                                 ${formatQty(estAtual, unit)} ${escapeHtml(unit)}
                                             </span>
-                                            <button type="button" onclick="quickStepItemStock('${item.id}', 1)" class="btn-press w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs transition flex items-center justify-center" title="Adicionar 1" aria-label="Adicionar 1 unidade ao estoque de ${escapeHtml(item.nome)}">+</button>
+                                            <button type="button" onclick="quickStepItemStock('${item.id}', 1)" class="btn-press w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs transition flex items-center justify-center" title="Ajuste rápido de inventário (+1) — não gera venda/compra" aria-label="Adicionar 1 unidade ao estoque de ${escapeHtml(item.nome)}">+</button>
                                         </div>
                                     </td>
                                     <td class="py-3.5 px-3 text-center whitespace-nowrap">
@@ -145,25 +163,17 @@ function renderItensList() {
                                         }
                                     </td>
                                     <td class="py-3.5 px-4 text-right font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
-                                        <button type="button" onclick="openItemCostHistoryModal('${item.id}')" class="hover:text-lotus-accent transition inline-flex items-center gap-1" title="Ver histórico de evolução de custo">
+                                        <span class="inline-flex items-center gap-1" title="Custo unitário no catálogo">
                                             ${formatCurrency(item.custo)}
                                             ${(item.historico_custos || []).length > 0 ? '<i data-lucide="trending-up" class="w-3.5 h-3.5 text-lotus-accent"></i>' : ''}
-                                        </button>
+                                        </span>
                                     </td>
                                     <td class="py-3.5 px-4 text-right whitespace-nowrap">
-                                        <div class="inline-flex items-center gap-1">
-                                            <button type="button" onclick="openBaixaInsumoModal('${item.id}')" class="btn-press p-2 rounded-lg hover:bg-amber-500/10 text-amber-500 dark:text-amber-400 transition" title="Registrar Saída / Baixa Avulsa" aria-label="Registrar Saída ou Baixa de ${escapeHtml(item.nome)}">
-                                                <i data-lucide="arrow-down-circle" class="w-4 h-4"></i>
+                                        <div class="inline-flex items-center gap-1.5">
+                                            <button type="button" onclick="openInsumoModal('${item.id}')" class="lotus-btn-secondary px-2.5 py-1.5" title="Editar Insumo" aria-label="Editar ${escapeHtml(item.nome)}">
+                                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i> Editar
                                             </button>
-                                            <button type="button" onclick="openInsumoModal('${item.id}')" class="btn-press p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 transition" title="Editar Insumo" aria-label="Editar ${escapeHtml(item.nome)}">
-                                                <i data-lucide="pencil" class="w-4 h-4"></i>
-                                            </button>
-                                            <button type="button" onclick="duplicateCatalogItem('${item.id}')" class="btn-press p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 transition" title="Duplicar" aria-label="Duplicar ${escapeHtml(item.nome)}">
-                                                <i data-lucide="copy" class="w-4 h-4"></i>
-                                            </button>
-                                            <button type="button" onclick="confirmDeleteItem('${item.id}')" class="btn-press p-2 rounded-lg hover:bg-rose-500/10 text-rose-500 dark:text-rose-400 transition" title="Excluir" aria-label="Excluir ${escapeHtml(item.nome)}">
-                                                <i data-lucide="trash-2" class="w-4 h-4"></i>
-                                            </button>
+                                            ${buildCatalogItemMenu(item, 'desk')}
                                         </div>
                                     </td>
                                 </tr>
@@ -174,12 +184,12 @@ function renderItensList() {
             </div>
 
             <!-- RODAPÉ & BARRA DE PAGINAÇÃO -->
-            <div class="p-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
+            <div class="p-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 rounded-b-2xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
                 <div class="flex items-center gap-3">
                     <span>Mostrando <strong>${pag.totalItems === 0 ? 0 : pag.startIdx + 1}–${pag.endIdx}</strong> de <strong>${pag.totalItems}</strong> insumos</span>
                     <div class="flex items-center gap-1.5 pl-2 border-l border-slate-200 dark:border-slate-700">
                         <span class="text-[11px]">Por página:</span>
-                        <select onchange="setCatalogPageSize(this.value)" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs focus:outline-none">
+                        <select onchange="setCatalogPageSize(this.value)" class="lotus-select">
                             <option value="10" ${pag.pageSize === 10 ? 'selected' : ''}>10</option>
                             <option value="25" ${pag.pageSize === 25 ? 'selected' : ''}>25</option>
                             <option value="50" ${pag.pageSize === 50 ? 'selected' : ''}>50</option>
@@ -211,17 +221,20 @@ function renderItensList() {
 /**
  * Abre o modal assíncrono para cadastrar novo insumo ou editar existente
  */
-async function openInsumoModal(editId = null) {
+async function openInsumoModal(editId = null, opts = {}) {
     const isEdit = Boolean(editId);
     const existing = isEdit ? appState.itens.find(i => i.id === editId) : null;
+    const defaultAvulso = existing ? (existing.vendavel_avulso ? 'sim' : 'nao') : (opts.defaultVendavel ? 'sim' : 'nao');
 
     const values = await openPromptModal({
-        title: isEdit ? 'Editar Insumo / Matéria-Prima' : 'Novo Insumo / Matéria-Prima',
-        subtitle: isEdit ? `Atualize os parâmetros e custos de "${existing?.nome}"` : 'Cadastre produtos acabados, embalagens, fitas ou brindes para compor seus kits.',
+        title: isEdit ? 'Editar Insumo / Produto' : (opts.defaultVendavel ? 'Novo Produto Avulso' : 'Novo Insumo / Produto'),
+        subtitle: isEdit ? `Atualize estoque, custo e venda avulsa de "${existing?.nome}"` : 'Cadastre matérias-primas ou habilite venda avulsa sobre o mesmo estoque.',
         icon: isEdit ? 'edit-3' : 'package-plus',
-        confirmText: isEdit ? 'Salvar Alterações' : 'Cadastrar Insumo',
+        confirmText: isEdit ? 'Salvar Alterações' : 'Cadastrar Item',
+        size: 'xl',
+        twoColumns: true,
         fields: [
-            { name: 'nome', label: 'Nome do Insumo *', type: 'text', defaultValue: existing?.nome || '', placeholder: 'Ex: Sacola Kraft Personalizada M', required: true },
+            { name: 'nome', label: 'Nome do Item *', type: 'text', defaultValue: existing?.nome || '', placeholder: 'Ex: Vela Aromática Vanilla 100g', required: true, fullWidth: true },
             { name: 'categoria', label: 'Categoria', type: 'select', defaultValue: existing?.categoria || 'Produto', options: [
                 { value: 'Produto', label: 'Produto Acabado' },
                 { value: 'Embalagem', label: 'Embalagem' },
@@ -230,17 +243,30 @@ async function openInsumoModal(editId = null) {
                 { value: 'Outro', label: 'Outro Insumo' }
             ]},
             { name: 'unidade', label: 'Unidade de Medida', type: 'select', defaultValue: existing?.unidade || 'un', options: [
-                { value: 'un', label: 'un (Unidade)' },
-                { value: 'm', label: 'm (Metros)' },
-                { value: 'cm', label: 'cm (Centímetros)' },
-                { value: 'g', label: 'g (Gramas)' },
-                { value: 'kg', label: 'kg (Quilogramas)' },
-                { value: 'ml', label: 'ml (Mililitros)' }
+                { value: 'un', label: 'un (Unidade)' }, { value: 'm', label: 'm (Metros)' },
+                { value: 'cm', label: 'cm (Centímetros)' }, { value: 'g', label: 'g (Gramas)' },
+                { value: 'kg', label: 'kg (Quilogramas)' }, { value: 'ml', label: 'ml (Mililitros)' }
             ]},
             { name: 'custo', label: 'Custo Unitário (R$) *', type: 'number', defaultValue: existing ? existing.custo : 0, min: 0, step: 0.01, required: true },
             { name: 'estoque_atual', label: 'Estoque Físico Atual', type: 'number', defaultValue: existing ? existing.estoque_atual : 10, min: 0, step: 0.01 },
-            { name: 'estoque_minimo', label: 'Estoque Mínimo de Alerta', type: 'number', defaultValue: existing ? existing.estoque_minimo : 5, min: 0, step: 0.01 }
-        ]
+            { name: 'estoque_minimo', label: 'Estoque Mínimo de Alerta', type: 'number', defaultValue: existing ? existing.estoque_minimo : 5, min: 0, step: 0.01 },
+            { name: 'vendavel_avulso', label: 'Também vendável avulso?', type: 'select', defaultValue: defaultAvulso, options: [
+                { value: 'nao', label: 'Não (Apenas insumo interno)' },
+                { value: 'sim', label: 'Sim (Vender unidade avulsa)' }
+            ]},
+            { name: 'preco_venda', label: 'Preço Venda Avulsa (R$)', type: 'number', defaultValue: existing ? (existing.preco_venda || 0) : 0, min: 0, step: 0.01 },
+            { name: 'tipo_comissao', label: 'Tipo Comissão Avulsa', type: 'select', defaultValue: existing?.tipo_comissao || 'percentual', options: [
+                { value: 'percentual', label: 'Percentual (%)' },
+                { value: 'fixo', label: 'Valor Fixo (R$)' }
+            ]},
+            { name: 'valor_comissao', label: 'Comissão Avulsa (% ou R$)', type: 'number', defaultValue: existing ? (existing.valor_comissao || 0) : 5, min: 0, step: 0.1 }
+        ],
+        validate: (v) => {
+            if (v.vendavel_avulso === 'sim' && !(Number(v.preco_venda) > 0)) {
+                return 'Informe um Preço de Venda Avulsa maior que R$ 0,00.';
+            }
+            return null;
+        }
     });
 
     if (!values || !values.nome) return;
@@ -251,6 +277,14 @@ async function openInsumoModal(editId = null) {
     const custo = Math.max(0, Number(values.custo) || 0);
     const estoque_atual = Math.max(0, Number(values.estoque_atual) || 0);
     const estoque_minimo = Math.max(0, Number(values.estoque_minimo) || 0);
+    const vendavel_avulso = values.vendavel_avulso === 'sim';
+    const preco_venda = Math.max(0, Number(values.preco_venda) || 0);
+    if (vendavel_avulso && preco_venda <= 0) {
+        showToast('Informe um Preço de Venda Avulsa maior que R$ 0,00.', 'error');
+        return;
+    }
+    const tipo_comissao = values.tipo_comissao === 'fixo' ? 'fixo' : 'percentual';
+    const valor_comissao = Math.max(0, Number(values.valor_comissao) || 0);
 
     if (isEdit && existing) {
         const sensitivityReport = typeof analyzeItemCostSensitivity === 'function'
@@ -266,6 +300,10 @@ async function openInsumoModal(editId = null) {
         existing.custo = custo;
         existing.estoque_atual = estoque_atual;
         existing.estoque_minimo = estoque_minimo;
+        existing.vendavel_avulso = vendavel_avulso;
+        existing.preco_venda = preco_venda;
+        existing.tipo_comissao = tipo_comissao;
+        existing.valor_comissao = valor_comissao;
 
         saveState(true);
         renderItensList();
@@ -276,15 +314,15 @@ async function openInsumoModal(editId = null) {
             const decision = await openSensitivityModal(sensitivityReport);
             if (decision && decision.action === 'update_snapshots') {
                 const count = applyMassSnapshotUpdate(sensitivityReport, decision.selectedIds, false);
-                showToast(`Insumo salvo e custos congelados atualizados em ${count} kit(s)!`);
+                showToast(`Item salvo e custos congelados atualizados em ${count} kit(s)!`);
             } else if (decision && decision.action === 'update_both') {
                 const count = applyMassSnapshotUpdate(sensitivityReport, decision.selectedIds, true);
                 showToast(`Custos e preços sugeridos aplicados em ${count} kit(s)!`);
             } else {
-                showToast('Insumo atualizado no catálogo (snapshots mantidos congelados).', 'info');
+                showToast('Item atualizado no catálogo (snapshots mantidos congelados).', 'info');
             }
         } else {
-            showToast('Insumo atualizado com sucesso!');
+            showToast('Item atualizado com sucesso!');
         }
     } else {
         const newItem = {
@@ -294,14 +332,23 @@ async function openInsumoModal(editId = null) {
             unidade,
             custo,
             estoque_atual,
-            estoque_minimo
+            estoque_minimo,
+            vendavel_avulso,
+            preco_venda,
+            tipo_comissao,
+            valor_comissao
         };
         appState.itens.unshift(newItem);
         saveState(true);
         renderItensList();
         if (typeof populateKitInsumosSelect === 'function') populateKitInsumosSelect();
-        showToast('Novo insumo cadastrado com sucesso!');
+        if (typeof renderKitsCards === 'function') renderKitsCards();
+        showToast(vendavel_avulso ? 'Produto avulso cadastrado com sucesso!' : 'Novo insumo cadastrado com sucesso!');
     }
+}
+
+function openNewProdutoAvulsoModal() {
+    return openInsumoModal(null, { defaultVendavel: true });
 }
 
 /**

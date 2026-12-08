@@ -6,7 +6,7 @@
  * ============================================================================
  */
 
-const LOTUS_CURRENT_VERSION = '1.2.0';
+const LOTUS_CURRENT_VERSION = '2.0.0';
 const GITHUB_RELEASES_API = 'https://api.github.com/repos/maluc00/lotus-kits/releases/latest';
 
 function parseSemVer(v) {
@@ -154,6 +154,7 @@ async function checkForAppUpdates(isManual = false) {
     if (btn && isManual) {
         btn.disabled = true;
         btn.innerHTML = `<i data-lucide="loader" class="w-4 h-4 animate-spin text-lotus-accent"></i> Verificando...`;
+        if (window.lucide) window.lucide.createIcons();
     }
 
     try {
@@ -218,7 +219,7 @@ async function checkForAppUpdates(isManual = false) {
                 assetInfo,
                 showInstallBtn: false
             });
-            showToast(`Nova versão do Lótus (${remoteVersion}) disponível em Ajustes!`, 'info');
+            showToast(`Nova versão do Lótus (${remoteVersion}) disponível em Configurações!`, 'info');
         } else {
             setUpdateAvailableNavDot(false);
             if (badge) {
@@ -254,7 +255,7 @@ if (typeof window !== 'undefined' && window.lotusDesktop && typeof window.lotusD
             });
             const dlBtn = document.getElementById('app-update-download-btn');
             if (dlBtn) dlBtn.classList.add('hidden');
-            showToast(`Atualização v${evt.version || ''} pronta! Acesse Ajustes para reiniciar e instalar.`, 'info');
+            showToast(`Atualização v${evt.version || ''} pronta! Acesse Configurações para reiniciar e instalar.`, 'info');
         }
     });
 }

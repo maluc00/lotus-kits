@@ -6,6 +6,7 @@
  */
 
 var currentModalCallback = null;
+var activeCustomModalResolve = null;
 var activePromptResolve = null;
 var activeSensitivityResolve = null;
 
@@ -13,7 +14,13 @@ var activeSensitivityResolve = null;
  * Modal de Confirmação Padrão (Compatível com callback e Promise)
  */
 function openCustomModal(title, message, onConfirm, requireDoubleConfirm = false) {
+    if (activeCustomModalResolve) {
+        const prevResolve = activeCustomModalResolve;
+        activeCustomModalResolve = null;
+        prevResolve(false);
+    }
     return new Promise((resolve) => {
+        activeCustomModalResolve = resolve;
         const modalTitle = document.getElementById('modal-title');
         const modalMsg = document.getElementById('modal-message');
         const doubleWrapper = document.getElementById('modal-double-confirm-wrapper');
@@ -35,7 +42,9 @@ function openCustomModal(title, message, onConfirm, requireDoubleConfirm = false
                 const res = onConfirm();
                 if (res === false) return false;
             }
-            resolve(true);
+            const r = activeCustomModalResolve;
+            activeCustomModalResolve = null;
+            if (r) r(true);
             return true;
         };
 
@@ -54,6 +63,11 @@ function closeCustomModal() {
         backdrop.classList.remove('flex');
     }
     currentModalCallback = null;
+    if (activeCustomModalResolve) {
+        const r = activeCustomModalResolve;
+        activeCustomModalResolve = null;
+        r(false);
+    }
 }
 
 /**
@@ -70,12 +84,15 @@ function openPromptModal(config) {
             resolve(null);
             return;
         }
+        container.classList.remove('max-w-md', 'max-w-lg', 'max-w-xl', 'max-w-2xl');
+        container.classList.add(config.size === 'xl' ? 'max-w-xl' : (config.size === 'lg' ? 'max-w-lg' : 'max-w-md'));
 
         const fieldsHtml = (config.fields || []).map((f, idx) => {
             const inputId = `lotus-prompt-field-${f.name}`;
+            const spanCls = (config.twoColumns && f.fullWidth) ? 'sm:col-span-2' : '';
             if (f.type === 'textarea') {
                 return `
-                    <div>
+                    <div class="${spanCls}">
                         <label for="${inputId}" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">${escapeHtml(f.label)}</label>
                         <textarea id="${inputId}" name="${escapeHtml(f.name)}" rows="${f.rows || 4}"
                             placeholder="${escapeHtml(f.placeholder || '')}"
@@ -89,7 +106,7 @@ function openPromptModal(config) {
                     `<option value="${escapeHtml(o.value)}" ${o.value === f.defaultValue ? 'selected' : ''}>${escapeHtml(o.label)}</option>`
                 ).join('');
                 return `
-                    <div>
+                    <div class="${spanCls}">
                         <label for="${inputId}" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">${escapeHtml(f.label)}</label>
                         <select id="${inputId}" name="${escapeHtml(f.name)}" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium outline-none focus-lotus">
                             ${opts}
@@ -98,7 +115,7 @@ function openPromptModal(config) {
                 `;
             }
             return `
-                <div>
+                <div class="${spanCls}">
                     <label for="${inputId}" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">${escapeHtml(f.label)}</label>
                     <input type="${f.type || 'text'}" id="${inputId}" name="${escapeHtml(f.name)}"
                         value="${escapeHtml(f.defaultValue ?? '')}"
@@ -113,6 +130,10 @@ function openPromptModal(config) {
             `;
         }).join('');
 
+        const fieldsWrapCls = config.twoColumns
+            ? 'grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 max-h-[65vh] overflow-y-auto pr-1'
+            : 'space-y-3 pt-1 max-h-[65vh] overflow-y-auto pr-1';
+
         container.innerHTML = `
             <form id="lotus-prompt-form" class="space-y-4">
                 <div class="flex items-start gap-3">
@@ -124,7 +145,7 @@ function openPromptModal(config) {
                         ${config.subtitle ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(config.subtitle)}</p>` : ''}
                     </div>
                 </div>
-                <div class="space-y-3 pt-1">
+                <div class="${fieldsWrapCls}">
                     ${fieldsHtml}
                 </div>
                 <div class="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
@@ -153,6 +174,13 @@ function openPromptModal(config) {
                         result[f.name] = f.type === 'number' ? Number(el.value) : el.value.trim();
                     }
                 });
+                if (typeof config.validate === 'function') {
+                    const errMsg = config.validate(result);
+                    if (errMsg) {
+                        if (typeof showToast === 'function') showToast(errMsg, 'error');
+                        return;
+                    }
+                }
                 closePromptModal(result);
             });
         }
@@ -187,6 +215,11 @@ function closeAnyOpenModal() {
     const quickBd = document.getElementById('quick-menu-backdrop');
     if (quickBd && !quickBd.classList.contains('hidden')) {
         if (typeof closeQuickMenu === 'function') closeQuickMenu();
+        return true;
+    }
+    const saleBd = document.getElementById('sale-modal-backdrop');
+    if (saleBd && !saleBd.classList.contains('hidden')) {
+        if (typeof closeNovaVendaModal === 'function') closeNovaVendaModal();
         return true;
     }
     const promptBd = document.getElementById('prompt-modal-backdrop');

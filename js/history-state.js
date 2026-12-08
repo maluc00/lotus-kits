@@ -5,7 +5,7 @@
  * ============================================================================
  */
 
-var historyActiveTab = 'entradas'; // 'entradas' | 'saidas'
+var historyActiveTab = 'vendas'; // 'vendas' | 'entradas' | 'saidas'
 
 /**
  * Registra uma entrada de compra de matérias-primas no estoque
@@ -18,6 +18,7 @@ function registrarEntradaCompra({ fornecedor, itens, data, modo_custo = 'ultimo'
         throw new Error('A compra deve conter ao menos um insumo.');
     }
 
+    const compraId = generateId('compra');
     const regItens = [];
     const sensitivityReports = [];
     let totalCompra = 0;
@@ -44,14 +45,15 @@ function registrarEntradaCompra({ fornecedor, itens, data, modo_custo = 'ultimo'
             novoCustoCatalogo = custoUnit;
         }
 
-        if (novoCustoCatalogo > 0 && Math.abs(novoCustoCatalogo - oldCusto) > 0.001) {
+        const changed = novoCustoCatalogo > 0 && Math.abs(novoCustoCatalogo - oldCusto) > 0.001;
+        if (changed) {
             if (typeof analyzeItemCostSensitivity === 'function') {
                 const report = analyzeItemCostSensitivity(catItem.id, novoCustoCatalogo, catItem.nome, catItem.unidade);
                 if (report) sensitivityReports.push(report);
             }
             if (typeof recordItemCostHistory === 'function') {
                 const origemTxt = modo_custo === 'medio' ? 'Compra (Média Ponderada)' : 'Compra (Último Custo)';
-                recordItemCostHistory(catItem, novoCustoCatalogo, origemTxt);
+                recordItemCostHistory(catItem, novoCustoCatalogo, origemTxt, compraId);
             }
             catItem.custo = novoCustoCatalogo;
         }
@@ -62,12 +64,15 @@ function registrarEntradaCompra({ fornecedor, itens, data, modo_custo = 'ultimo'
             unidade: catItem.unidade || 'un',
             quantidade: qtd,
             custo_unitario: custoUnit,
+            custo_anterior: oldCusto,
+            custo_aplicado: novoCustoCatalogo,
+            alterou_custo: changed,
             subtotal: subtotal
         });
     });
 
     const novoRegistro = {
-        id: generateId('compra'),
+        id: compraId,
         data: data || new Date().toISOString(),
         fornecedor: fornecedor.trim(),
         valor_total: Number(totalCompra.toFixed(2)),
@@ -313,6 +318,14 @@ function estornarCompra(compraId) {
         const catItem = appState.itens.find(i => i.id === entry.item_id);
         if (catItem) {
             catItem.estoque_atual = Math.max(0, Number(((Number(catItem.estoque_atual) || 0) - (Number(entry.quantidade) || 0)).toFixed(2)));
+            if (entry.alterou_custo && typeof entry.custo_anterior === 'number') {
+                if (Math.abs(Number(catItem.custo) - Number(entry.custo_aplicado)) < 0.01) {
+                    catItem.custo = entry.custo_anterior;
+                }
+            }
+            if (Array.isArray(catItem.historico_custos)) {
+                catItem.historico_custos = catItem.historico_custos.filter(h => h.compra_id !== compra.id);
+            }
         }
     });
 

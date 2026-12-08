@@ -4,13 +4,15 @@
  * ============================================================================
  */
 
-var activeTab = 'calc';
+var activeTab = 'dashboard';
 
 const tabTitles = {
+    dashboard: 'Dashboard',
+    historico: 'Vendas & Fluxo',
+    kits: 'Produtos & Kits',
+    itens: 'Estoque & Insumos',
+    clientes: 'Clientes (CRM)',
     calc: 'Calculadora de Bancada',
-    itens: 'Catálogo de Insumos',
-    kits: 'Construtor de Kits',
-    historico: 'Histórico de Movimentações',
     config: 'Configurações'
 };
 
@@ -18,6 +20,7 @@ const tabTitles = {
  * Alterna as abas do workspace aplicando o acento dinâmico do Lótus
  */
 function switchTab(tabId) {
+    if (typeof closeAllLotusMenus === 'function') closeAllLotusMenus();
     activeTab = tabId;
 
     document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
@@ -54,14 +57,27 @@ function switchTab(tabId) {
     const mobCfgBtn = document.getElementById('nav-mob-header-config');
     if (mobCfgBtn) {
         mobCfgBtn.className = tabId === 'config'
-            ? 'btn-press relative min-w-[40px] min-h-[40px] rounded-xl bg-lotus-soft border text-lotus-accent flex items-center justify-center transition'
-            : 'btn-press relative min-w-[40px] min-h-[40px] rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center transition';
+            ? 'btn-press relative min-w-[44px] min-h-[44px] rounded-xl bg-lotus-soft border text-lotus-accent flex items-center justify-center transition'
+            : 'btn-press relative min-w-[44px] min-h-[44px] rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center transition';
+    }
+
+    const mobItensBtn = document.getElementById('nav-mob-header-itens');
+    if (mobItensBtn) {
+        mobItensBtn.className = tabId === 'itens'
+            ? 'btn-press relative min-w-[44px] min-h-[44px] rounded-xl bg-lotus-soft border text-lotus-accent flex items-center justify-center transition'
+            : 'btn-press relative min-w-[44px] min-h-[44px] rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center transition';
     }
 
     // Gatilhos de renderização por aba
+    if (tabId === 'dashboard' && typeof renderDashboardShell === 'function') {
+        renderDashboardShell();
+    }
+    if (tabId === 'clientes') {
+        if (typeof renderClientesView === 'function') renderClientesView();
+        else if (typeof renderClientesShell === 'function') renderClientesShell();
+    }
     if (tabId === 'calc') {
         if (typeof runQuickCalc === 'function') runQuickCalc();
-        if (typeof renderWorkbenchPulse === 'function') renderWorkbenchPulse();
         if (typeof renderCommissionPresetsUI === 'function') renderCommissionPresetsUI();
     }
     if (tabId === 'itens' && typeof renderItensList === 'function') {
@@ -127,36 +143,53 @@ function refreshGlobalIndicators() {
         badgeItens.title = lowStockCount > 0 ? `${lowStockCount} insumo(s) em estoque baixo` : 'Total de insumos';
     }
 
-    const lowStockDot = document.getElementById('low-stock-nav-dot');
-    if (lowStockDot) {
+    ['low-stock-nav-dot', 'low-stock-mob-dot'].forEach(dotId => {
+        const dotEl = document.getElementById(dotId);
+        if (!dotEl) return;
         if (lowStockCount > 0) {
-            lowStockDot.classList.remove('hidden');
-            lowStockDot.title = `${lowStockCount} insumo(s) com estoque baixo!`;
+            dotEl.classList.remove('hidden');
+            dotEl.title = `${lowStockCount} insumo(s) com estoque baixo!`;
         } else {
-            lowStockDot.classList.add('hidden');
+            dotEl.classList.add('hidden');
         }
-    }
+    });
 
+    const avulsosCount = (appState.itens || []).filter(i => Boolean(i.vendavel_avulso)).length;
     const badgeKits = document.getElementById('badge-count-kits');
-    if (badgeKits) badgeKits.textContent = appState.kits.length;
+    if (badgeKits) badgeKits.textContent = (appState.kits || []).length + avulsosCount;
+
+    const badgeClientes = document.getElementById('badge-count-clientes');
+    if (badgeClientes) badgeClientes.textContent = (appState.clientes || []).length;
 }
 
 /**
- * Atualiza todas as visualizações em tempo real
+ * Atualiza indicadores globais e apenas a visualização da aba ativa (evita custo em abas ocultas)
  */
 function refreshAllViews() {
     refreshGlobalIndicators();
-    if (typeof runQuickCalc === 'function') runQuickCalc();
-    if (typeof renderItensList === 'function') renderItensList();
-    if (typeof populateKitInsumosSelect === 'function') populateKitInsumosSelect();
-    if (typeof renderDraftKitTable === 'function') renderDraftKitTable();
-    if (typeof updateKitPreview === 'function') updateKitPreview();
-    if (typeof renderKitTargetMarginButtons === 'function') renderKitTargetMarginButtons();
-    if (typeof renderKitsCards === 'function') renderKitsCards();
-    if (typeof renderWorkbenchPulse === 'function') renderWorkbenchPulse();
-    if (typeof renderCommissionPresetsUI === 'function') renderCommissionPresetsUI();
-    if (typeof renderHistoryView === 'function') renderHistoryView();
-    if (typeof renderDatabaseDiagnostics === 'function') renderDatabaseDiagnostics();
+    const cur = typeof activeTab !== 'undefined' ? activeTab : 'dashboard';
+    if (cur === 'dashboard' && typeof renderDashboardShell === 'function') {
+        renderDashboardShell();
+    } else if (cur === 'clientes') {
+        if (typeof renderClientesView === 'function') renderClientesView();
+        else if (typeof renderClientesShell === 'function') renderClientesShell();
+    } else if (cur === 'calc') {
+        if (typeof runQuickCalc === 'function') runQuickCalc();
+        if (typeof renderCommissionPresetsUI === 'function') renderCommissionPresetsUI();
+    } else if (cur === 'itens' && typeof renderItensList === 'function') {
+        renderItensList();
+    } else if (cur === 'kits') {
+        if (typeof populateKitInsumosSelect === 'function') populateKitInsumosSelect();
+        if (typeof renderDraftKitTable === 'function') renderDraftKitTable();
+        if (typeof updateKitPreview === 'function') updateKitPreview();
+        if (typeof renderKitTargetMarginButtons === 'function') renderKitTargetMarginButtons();
+        if (typeof renderCommissionPresetsUI === 'function') renderCommissionPresetsUI();
+        if (typeof renderKitsCards === 'function') renderKitsCards();
+    } else if (cur === 'historico' && typeof renderHistoryView === 'function') {
+        renderHistoryView();
+    } else if (cur === 'config' && typeof renderDatabaseDiagnostics === 'function') {
+        renderDatabaseDiagnostics();
+    }
 }
 
 /**
@@ -246,4 +279,83 @@ function showToast(message, type = 'success', options = null) {
         toast.classList.add('opacity-0', 'translate-x-2');
         setTimeout(() => toast.remove(), 250);
     }, duration);
+}
+
+/**
+ * Fecha todos os menus popover ⋯ abertos (exceto exceptId, se informado)
+ */
+function closeAllLotusMenus(exceptId = null) {
+    if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+    document.querySelectorAll('.lotus-menu-popover:not(.hidden)').forEach(el => {
+        if (exceptId && el.id === exceptId) return;
+        el.classList.add('hidden');
+    });
+    document.querySelectorAll('[data-lotus-menu-trigger]').forEach(btn => {
+        const targetId = btn.getAttribute('data-lotus-menu-trigger');
+        btn.setAttribute('aria-expanded', exceptId && targetId === exceptId ? 'true' : 'false');
+    });
+}
+
+/**
+ * Alterna a exibição de um menu popover ⋯ garantindo exclusividade e ARIA
+ */
+function toggleLotusMenu(menuId, event) {
+    if (event && typeof event.stopPropagation === 'function') {
+        event.stopPropagation();
+    }
+    if (typeof document === 'undefined') return;
+    const menu = document.getElementById(menuId);
+    if (!menu) return;
+
+    const wasHidden = menu.classList.contains('hidden');
+    closeAllLotusMenus(wasHidden ? menuId : null);
+
+    const trigger = document.querySelector(`[data-lotus-menu-trigger="${menuId}"]`);
+    if (wasHidden) {
+        menu.classList.remove('is-upward');
+        menu.classList.remove('hidden');
+        if (typeof menu.getBoundingClientRect === 'function' && typeof window !== 'undefined' && window.innerHeight) {
+            if (menu.getBoundingClientRect().bottom > window.innerHeight - 16) {
+                menu.classList.add('is-upward');
+            }
+        }
+        if (trigger) trigger.setAttribute('aria-expanded', 'true');
+    } else {
+        menu.classList.add('hidden');
+        menu.classList.remove('is-upward');
+        if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    }
+}
+
+/**
+ * Constrói um botão ⋯ + popover padronizado para divulgação progressiva em cards/linhas
+ */
+function buildLotusOverflowMenu(menuId, items = [], options = {}) {
+    const safeId = escapeHtml(String(menuId || 'lotus-menu'));
+    const validItems = (items || []).filter(Boolean);
+    if (validItems.length === 0) return '';
+
+    const itemsHtml = validItems.map(item => {
+        const divider = item.dividerBefore ? '<div class="lotus-menu-divider"></div>' : '';
+        const iconHtml = item.icon ? `<i data-lucide="${escapeHtml(item.icon)}" class="w-3.5 h-3.5 shrink-0"></i>` : '';
+        const dangerCls = item.danger ? ' is-danger' : '';
+        return `${divider}<button type="button" role="menuitem" onclick="closeAllLotusMenus(); ${item.onclick}" class="lotus-menu-item${dangerCls}">${iconHtml}<span>${escapeHtml(item.label || '')}</span></button>`;
+    }).join('');
+
+    const ariaLabel = escapeHtml(options.ariaLabel || 'Mais ações');
+    const title = escapeHtml(options.title || 'Mais ações');
+    return `
+        <div class="lotus-menu-wrap">
+            <button type="button" class="lotus-btn-ghost lotus-menu-trigger" data-lotus-menu-trigger="${safeId}" aria-haspopup="menu" aria-expanded="false" aria-label="${ariaLabel}" title="${title}" onclick="toggleLotusMenu('${safeId}', event)">
+                <i data-lucide="more-horizontal" class="w-4 h-4"></i>
+            </button>
+            <div id="${safeId}" role="menu" class="lotus-menu-popover hidden" onclick="event.stopPropagation()">${itemsHtml}</div>
+        </div>`;
+}
+
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('click', () => closeAllLotusMenus());
+    document.addEventListener('keydown', (e) => {
+        if (e && e.key === 'Escape') closeAllLotusMenus();
+    });
 }

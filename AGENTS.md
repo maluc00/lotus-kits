@@ -8,10 +8,10 @@ Este documento define as regras invioláveis de engenharia de software, identida
 
 1. **Identidade Oficial:** A aplicação chama-se oficial e exclusivamente **Lótus**, representada por um ícone vetorial minimalista de Flor de Lótus em camadas de tons de rosa (`icon.svg` + `getLotusLogoSVG()`), cujo clique no cabeçalho alterna diretamente o tema Claro/Escuro.
    - Proibido usar "GestorKits" ou "GestorPro" em qualquer arquivo, texto de UI, comentários ou manifests.
-2. **Escopo Estrito de Bancada e Planejamento Interno:**
-   - O **Lótus** é uma ferramenta voltada exclusivamente ao planejamento interno de bancada, formação de preços de venda (Cockpit + Calculadora Flutuante `Ctrl+K`), ficha técnica congelada (BOM Snapshot), controle físico de estoque de insumos, saldo físico de kits prontos em prateleira e Lista de Compras de insumos críticos/faltantes.
-   - **Zero Negociação Externa ou Saídas Regulatórias:** Proibido adicionar emissão de notas fiscais (NF-e/NFC-e), obrigações contábeis, descontos de balcão de vendas externas, cálculo de frete para clientes finais ou botão de proposta comercial externa.
-   - **Despacho Operacional Interno WhatsApp:** Geração de mensagem operacional limpa sem número fixo (`wa.me/?text=...`) contendo insumos faltantes/críticos para reposição.
+2. **Escopo de Precificação, Estoque, Vendas & Mini-CRM Interno:**
+   - O **Lótus** é uma plataforma offline-first voltada para precificação profissional (Cockpit completo na aba dedicada + Calculadora Flutuante `Ctrl+K`), portfólio unificado de **Produtos Avulsos & Kits** (com ficha técnica congelada BOM Snapshot), controle físico de **Estoque & Insumos** (com Lista de Compras de faltantes), registro de **Vendas & Fluxo** (com pagamento simples: status Pago/Pendente, data de criação, data de pagamento e método de pagamento), **Gestão de Clientes (CRM)** com histórico de kits/itens, **Curva ABC**, **LTV** e recência, além de **Dashboard acionável**.
+   - **Linha de Corte (Zero Burocracia Fiscal ou PDV/Caixa Pesado):** Proibido adicionar emissão de notas fiscais (NF-e/NFC-e), obrigações contábeis/SPED, abertura/fechamento de caixa diário (frente de caixa/PDV fiscal) ou cálculo de frete com integração de transportadoras.
+   - **Despacho & Contato Operacional WhatsApp:** Geração de mensagens operacionais limpas (`wa.me/?text=...` para reposição de estoque e `wa.me/<telefone>?text=...` para contato/reativação de clientes do CRM).
 
 ---
 
@@ -94,21 +94,27 @@ O sistema de aparência do **Lótus** é persistido no `localStorage` sob a chav
 │   ├── ui.js                   # Navegação de abas (Calc, Insumos, Kits, Histórico, Config), badges e Toasts
 │   ├── modals.js               # Modais assíncronos baseados em Promise
 │   ├── calc.js                 # SSoT matemático de bancada + Calculadora Cockpit com barra de composição
+│   ├── calc-tools.js           # Comparador de canais, simulador de desconto máximo e meta de lucro
 │   ├── sensitivity.js          # Grafo de dependências e motor do Raio-X de Sensibilidade
 │   ├── catalog-state.js        # CRUD de Insumos, busca NFD, paginação, ordenação e Lista de Compras WhatsApp
-│   ├── catalog-ui.js           # Tabela 100% largura, cards mobile, ações rápidas de estoque e modal
+│   ├── catalog-ui.js           # Tabela 100% largura, cards mobile, venda avulsa e modal
 │   ├── kits-core.js            # Snapshot BOM, capacidade produtiva, saldo físico e defasagem
 │   ├── kits-builder.js         # Construtor de Fichas Técnicas (BOM) e precificação widescreen
-│   ├── kits-ui.js              # Galeria de cards com duplo estoque (prontos vs montáveis) e montagem/baixa
+│   ├── kits-ui.js              # Portfólio unificado (Produtos Avulsos & Kits) com duplo estoque
 │   ├── history-state.js        # Lógica de compras (entradas), baixas de insumos/kits e estorno seguro
 │   ├── history-ui.js           # Interface de Histórico (Entradas vs Saídas)
 │   ├── history-modals.js       # Modais operacionais (Nova Compra, Baixa, Montar Kit c/ déficit e Baixar Kit)
+│   ├── sales-state.js          # Motor de vendas multi-item, pagamento simples e estorno seguro
+│   ├── sales-ui.js             # Listagem de vendas, filtros de pagamento e modal de pedido multi-item
+│   ├── clients-state.js        # CRUD CRM de clientes, LTV duplo, recência e Curva ABC dupla
+│   ├── clients-ui.js           # Carteira de clientes, Curva ABC, reativação WhatsApp e ficha completa
 │   ├── backup-io.js            # Backup universal (LOTUS1: + JSON v1/v2), segurança e Safety Undo
 │   ├── updater-client.js       # Cliente de auto-update via GitHub Releases (Desktop + Android)
 │   ├── config.js               # Configurações (tributação, régua semafórica, diagnóstico e backup)
 │   ├── quick-menu.js           # Central Flutuante Ctrl+K (Calculadora Flutuante + Ações/Busca NFD)
 │   ├── workbench-intel.js      # Faixa de Pulso compacta, Presets de Comissão e Histórico de Custos
-│   └── app.js                  # Bootstrap Lótus, atalhos de teclado (Ctrl+K, Ctrl+1..5) e ciclo de vida
+│   ├── views-shell.js          # Dashboard acionável inicial & shell Clientes (CRM)
+│   └── app.js                  # Bootstrap Lótus, atalhos de teclado (Ctrl+K, Ctrl+1..7) e ciclo de vida
 ├── scripts/
 │   ├── create_icon.ps1         # Gerador do ícone Flor de Lótus em tons de rosa (.png / .ico)
 │   └── generate_android_icons.ps1 # Gerador dos mipmaps do launcher Android
@@ -136,3 +142,21 @@ O sistema de aparência do **Lótus** é persistido no `localStorage` sob a chav
    - Atualizar a chave `"version"` no `package.json`.
    - Formatar a mensagem de commit seguindo o padrão convencional: `feat: ... (vX.Y.Z)` ou `fix: ... (vX.Y.Z)`.
    - Gerar a tag correspondente (`git tag -a vX.Y.Z -m "Release vX.Y.Z"`) ao enviar para o GitHub, alimentando a esteira de Releases do Velopack para atualizações automáticas dos clientes.
+
+---
+
+## 7. Roadmap de Evolução & Ideias Futuras
+
+1. **Navegação Alvo (Opção 2 — Áreas Separadas):**
+   - **Desktop Sidebar:** `Dashboard` (tela inicial), `Vendas & Fluxo`, `Produtos & Kits`, `Estoque & Insumos`, `Clientes`, `Calculadora` + `Configurações` ancorada no rodapé (`mt-auto`), além da Central `Ctrl+K` (Calc Flutuante + Ações).
+   - **Mobile:** Barra inferior enxuta (`Início`, `Vendas`, `Produtos`, `Clientes` + botão `+` de ação rápida).
+2. **Etapas Aprovadas:**
+   - **Etapa 1 — UX, Navegação & Venda Avulsa:** Reorganizar menus (Opção 2), desacoplar `index.html` (< 400 linhas), adicionar precificação avulsa sobre o mesmo estoque físico (`vendavel_avulso`, preço, comissão e margem) e turbinar a **Calculadora Cockpit** (comparador simultâneo de canais, simulador de desconto máximo e meta de lucro por quantidade), mantendo `Ctrl+K`.
+   - **Etapa 2 — Motor de Vendas & Pagamento Simples:** Pedidos multi-item misturando Kits e Avulsos, CMV/lucro congelados na data, pagamento simples (`status`: Pago/Pendente, `metodo_pagamento`, `data_criacao`, `data_pagamento`), baixa automática e estorno seguro.
+   - **Etapa 3 — CRM de Clientes & Inteligência:** Cadastro enxuto de clientes vinculado às vendas, histórico completo de kits/itens e pagamentos, **LTV** (Faturamento e Lucro Líquido), **Curva ABC** dupla (Clientes e Produtos/Kits) e radar de reativação via WhatsApp.
+   - **Etapa 4 — Dashboard Acionável:** KPIs de faturamento recebido vs. a receber, lucro líquido real, mix por método de pagamento, radar de pendências (estoque crítico, kits defasados, clientes inativos), Mini-ABC e ações rápidas de 1 clique.
+3. **Ideias Futuras (Backlog Pós-v2.0):**
+   - **Módulo de Encomendas & Agenda de Entregas:** Pedidos sob encomenda com data prevista de entrega, status de preparo e sinal/pagamento parcial.
+   - **Calendário de Aniversários & Datas Comemorativas:** Lembretes de reativação para datas especiais de clientes do CRM.
+   - **Tabelas de Preço Diferenciadas:** Faixas automáticas Varejo vs. Atacado/Revenda por quantidade mínima.
+   - **Metas Mensais:** Acompanhamento visual de meta de faturamento e lucro líquido diretamente no Dashboard.

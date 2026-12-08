@@ -53,6 +53,7 @@ const scripts = [
     'js/ui.js',
     'js/modals.js',
     'js/calc.js',
+    'js/calc-tools.js',
     'js/sensitivity.js',
     'js/catalog-state.js',
     'js/catalog-ui.js',
@@ -62,11 +63,17 @@ const scripts = [
     'js/history-state.js',
     'js/history-ui.js',
     'js/history-modals.js',
+    'js/sales-state.js',
+    'js/sales-ui.js',
+    'js/sales-modal.js',
+    'js/clients-state.js',
+    'js/clients-ui.js',
     'js/backup-io.js',
     'js/updater-client.js',
     'js/config.js',
     'js/quick-menu.js',
     'js/workbench-intel.js',
+    'js/views-shell.js',
     'js/app.js'
 ];
 

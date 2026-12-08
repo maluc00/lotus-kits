@@ -28,32 +28,15 @@ function detectLotusPlatform() {
     return 'web';
 }
 
-/**
- * Salva ou compartilha arquivos de texto (.json, .csv) com suporte nativo Mobile e Desktop
- */
 async function saveOrShareTextFile({ filename, content, mimeType = 'application/json', title = 'Arquivo Lótus' }) {
     const capPlugins = typeof window !== 'undefined' ? window.Capacitor?.Plugins : null;
 
-    // 1. Android Nativo via Capacitor Filesystem + Share (abre folha nativa p/ Drive, WhatsApp, Arquivos)
     if (capPlugins && capPlugins.Filesystem && capPlugins.Share) {
         try {
-            await capPlugins.Filesystem.writeFile({
-                path: filename,
-                data: content,
-                directory: 'CACHE',
-                encoding: 'utf8'
-            });
-            const uriRes = await capPlugins.Filesystem.getUri({
-                directory: 'CACHE',
-                path: filename
-            });
+            await capPlugins.Filesystem.writeFile({ path: filename, data: content, directory: 'CACHE', encoding: 'utf8' });
+            const uriRes = await capPlugins.Filesystem.getUri({ directory: 'CACHE', path: filename });
             if (uriRes && uriRes.uri) {
-                await capPlugins.Share.share({
-                    title,
-                    text: title,
-                    files: [uriRes.uri],
-                    dialogTitle: title
-                });
+                await capPlugins.Share.share({ title, text: title, files: [uriRes.uri], dialogTitle: title });
                 return { ok: true, method: 'capacitor-share' };
             }
         } catch (err) {
@@ -61,7 +44,6 @@ async function saveOrShareTextFile({ filename, content, mimeType = 'application/
         }
     }
 
-    // 2. Web Share API com Arquivo em navegadores Mobile
     const isMobileUA = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
     if (isMobileUA && typeof navigator !== 'undefined' && typeof navigator.share === 'function' && typeof File === 'function') {
         try {
@@ -75,7 +57,6 @@ async function saveOrShareTextFile({ filename, content, mimeType = 'application/
         }
     }
 
-    // 3. Download direto padrão (Desktop Windows / Web)
     if (typeof document !== 'undefined' && typeof Blob !== 'undefined' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
         const blob = new Blob([content], { type: mimeType });
         const url = URL.createObjectURL(blob);
@@ -88,22 +69,19 @@ async function saveOrShareTextFile({ filename, content, mimeType = 'application/
         URL.revokeObjectURL(url);
         return { ok: true, method: 'blob-download' };
     }
-
     return { ok: false };
 }
 
-/**
- * Monta o payload JSON canônico do Lótus (retrocompatível com v1 + metadados v2)
- */
-function buildLotusBackupPayload() {
+function buildLotusBackupPayload(exportedAtIso = new Date().toISOString()) {
     return {
         ...appState,
+        last_backup_export: exportedAtIso,
         lotus_theme: typeof lotusThemeState !== 'undefined' ? lotusThemeState : undefined,
         lotus_meta: {
             schema_version: 2,
             app_version: typeof LOTUS_CURRENT_VERSION !== 'undefined' ? LOTUS_CURRENT_VERSION : '1.1.0',
             platform: detectLotusPlatform(),
-            exported_at: new Date().toISOString()
+            exported_at: exportedAtIso
         }
     };
 }
@@ -164,12 +142,11 @@ function parseLotusBackupInput(rawText) {
 
 async function exportBackupJson() {
     const now = new Date();
+    const nowIso = now.toISOString();
     const pad = n => String(n).padStart(2, '0');
     const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
-
-    appState.last_backup_export = now.toISOString();
     const filename = `lotus_backup_${stamp}.json`;
-    const dataStr = JSON.stringify(buildLotusBackupPayload(), null, 2);
+    const dataStr = JSON.stringify(buildLotusBackupPayload(nowIso), null, 2);
 
     const res = await saveOrShareTextFile({
         filename,
@@ -179,15 +156,20 @@ async function exportBackupJson() {
     });
 
     if (res && res.aborted) return;
+    if (!res || res.ok === false) {
+        showToast('Não foi possível exportar o arquivo de backup.', 'error');
+        return;
+    }
 
+    appState.last_backup_export = nowIso;
     saveState(false);
     if (typeof renderDatabaseDiagnostics === 'function') renderDatabaseDiagnostics();
-    showToast(res?.method?.includes('share') ? `Backup pronto para compartilhar (${filename})!` : `Backup salvo como ${filename}!`);
+    showToast(res.method?.includes('share') ? `Backup pronto para compartilhar (${filename})!` : `Backup salvo como ${filename}!`);
 }
 
 async function copyQuickBackupCode() {
-    appState.last_backup_export = new Date().toISOString();
-    const code = encodeQuickBackupCode(buildLotusBackupPayload());
+    const nowIso = new Date().toISOString();
+    const code = encodeQuickBackupCode(buildLotusBackupPayload(nowIso));
 
     let copied = false;
     if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
@@ -211,10 +193,10 @@ async function copyQuickBackupCode() {
         } catch (e) {}
     }
 
-    saveState(false);
-    if (typeof renderDatabaseDiagnostics === 'function') renderDatabaseDiagnostics();
-
     if (copied) {
+        appState.last_backup_export = nowIso;
+        saveState(false);
+        if (typeof renderDatabaseDiagnostics === 'function') renderDatabaseDiagnostics();
         showToast('Código de backup copiado! Cole no seu celular ou PC em "Colar Código".');
     } else {
         showToast('Não foi possível copiar automaticamente. Use Exportar Backup JSON.', 'error');
@@ -270,12 +252,14 @@ function importBackupJson(event) {
             const parsed = parseLotusBackupInput(evt.target.result);
             const nItens = Array.isArray(parsed.itens) ? parsed.itens.length : 0;
             const nKits = Array.isArray(parsed.kits) ? parsed.kits.length : 0;
-            const nCompras = Array.isArray(parsed.historico_compras) ? parsed.historico_compras.length : 0;
-            const nBaixas = Array.isArray(parsed.historico_baixas) ? parsed.historico_baixas.length : 0;
+            const nVendas = Array.isArray(parsed.vendas) ? parsed.vendas.length : 0;
+            const nClientes = Array.isArray(parsed.clientes) ? parsed.clientes.length : 0;
+            const nHist = (Array.isArray(parsed.historico_compras) ? parsed.historico_compras.length : 0)
+                + (Array.isArray(parsed.historico_baixas) ? parsed.historico_baixas.length : 0);
 
             const result = await openPromptModal({
                 title: 'Importar Backup Lótus (JSON)',
-                subtitle: `Encontrados: ${nItens} insumo(s), ${nKits} kit(s), ${nCompras} compra(s) e ${nBaixas} saída(s).`,
+                subtitle: `Encontrados: ${nItens} insumo(s), ${nKits} kit(s), ${nVendas} venda(s), ${nClientes} cliente(s) e ${nHist} mov. de estoque.`,
                 icon: 'upload',
                 confirmText: 'Aplicar Importação',
                 cancelText: 'Cancelar',
@@ -305,17 +289,11 @@ function importBackupJson(event) {
 }
 
 function hasSafetyBackup() {
-    try {
-        return Boolean(localStorage.getItem(SAFETY_BACKUP_KEY));
-    } catch (e) {
-        return false;
-    }
+    try { return Boolean(localStorage.getItem(SAFETY_BACKUP_KEY)); } catch (e) { return false; }
 }
 
 function saveSafetyBackupBeforeOverwrite() {
-    try {
-        localStorage.setItem(SAFETY_BACKUP_KEY, JSON.stringify(buildLotusBackupPayload()));
-    } catch (e) {}
+    try { localStorage.setItem(SAFETY_BACKUP_KEY, JSON.stringify(buildLotusBackupPayload())); } catch (e) {}
 }
 
 function undoLastBackupImport() {
@@ -347,8 +325,12 @@ function aplicarImportacao(parsed, modo = 'substituir', skipSafetySave = false) 
                 ideal: Number(parsed.config?.faixas_margem?.ideal ?? DEFAULT_CONFIG.faixas_margem.ideal)
             }
         };
-        appState.itens = Array.isArray(parsed.itens) ? parsed.itens : [];
+        const normFn = typeof normalizeCatalogItem === 'function' ? normalizeCatalogItem : (i => ({ ...i }));
+        const normCli = typeof normalizeClientRecord === 'function' ? normalizeClientRecord : (c => ({ ...c }));
+        appState.itens = Array.isArray(parsed.itens) ? parsed.itens.map(normFn) : [];
         appState.kits = Array.isArray(parsed.kits) ? parsed.kits.map(k => ({ ...k, estoque_pronto: Number(k.estoque_pronto || 0) })) : [];
+        appState.vendas = Array.isArray(parsed.vendas) ? parsed.vendas : [];
+        appState.clientes = Array.isArray(parsed.clientes) ? parsed.clientes.map(normCli) : [];
         if (parsed.lote_atual) appState.lote_atual = { ...parsed.lote_atual, abater_kits_prontos: Boolean(parsed.lote_atual.abater_kits_prontos) };
         appState.lotes_salvos = Array.isArray(parsed.lotes_salvos) ? parsed.lotes_salvos : [];
         appState.historico_compras = Array.isArray(parsed.historico_compras) ? parsed.historico_compras : [];
@@ -373,9 +355,10 @@ function aplicarImportacao(parsed, modo = 'substituir', skipSafetySave = false) 
         const itemNames = new Set(appState.itens.map(i => norm(i.nome)));
         let addItens = 0;
 
+        const normFn = typeof normalizeCatalogItem === 'function' ? normalizeCatalogItem : (i => ({ ...i }));
         (Array.isArray(parsed.itens) ? parsed.itens : []).forEach(item => {
             if (!item || !item.id || itemIds.has(item.id) || itemNames.has(norm(item.nome))) return;
-            appState.itens.push({ ...item });
+            appState.itens.push(normFn(item));
             itemIds.add(item.id);
             itemNames.add(norm(item.nome));
             addItens++;
@@ -420,10 +403,29 @@ function aplicarImportacao(parsed, modo = 'substituir', skipSafetySave = false) 
             if (t && t.id && !tplIds.has(t.id)) { appState.lotes_salvos.push({ ...t }); tplIds.add(t.id); }
         });
 
+        if (!Array.isArray(appState.vendas)) appState.vendas = [];
+        if (!Array.isArray(appState.clientes)) appState.clientes = [];
+        const normCli = typeof normalizeClientRecord === 'function' ? normalizeClientRecord : (c => ({ ...c }));
+        const mergeById = (target, incoming, mapFn) => {
+            const ids = new Set(target.map(x => x.id));
+            let added = 0;
+            (Array.isArray(incoming) ? incoming : []).forEach(el => {
+                if (el && el.id && !ids.has(el.id)) {
+                    target.push(mapFn ? mapFn({ ...el }) : { ...el });
+                    ids.add(el.id);
+                    added++;
+                }
+            });
+            return added;
+        };
+        const addVendas = mergeById(appState.vendas, parsed.vendas);
+        appState.vendas.sort((a, b) => new Date(b.data_criacao || 0) - new Date(a.data_criacao || 0));
+        const addClientes = mergeById(appState.clientes, parsed.clientes, normCli);
+
         saveState(true);
         if (typeof loadConfigForm === 'function') loadConfigForm();
         if (typeof refreshAllViews === 'function') refreshAllViews();
-        showToast(`Mesclagem concluída: +${addItens} insumo(s), +${addKits} kit(s) e +${addHist} registro(s) de histórico!`);
+        showToast(`Mesclagem: +${addItens} insumo(s), +${addKits} kit(s), +${addVendas} venda(s), +${addClientes} cliente(s) e +${addHist} mov(s)!`);
     }
 }
 

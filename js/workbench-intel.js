@@ -114,18 +114,20 @@ function applyCommissionPreset(target, tipo, valor) {
     }
 }
 
-function recordItemCostHistory(item, novoCusto, origem = 'Edição Manual') {
+function recordItemCostHistory(item, novoCusto, origem = 'Edição Manual', compraId = null) {
     if (!item) return;
     const prev = Number(item.custo) || 0;
     const next = Math.max(0, Number(novoCusto) || 0);
     if (Math.abs(prev - next) < 0.001) return;
     if (!Array.isArray(item.historico_custos)) item.historico_custos = [];
-    item.historico_custos.unshift({
+    const entry = {
         data: new Date().toISOString(),
         custo_anterior: prev,
         custo_novo: next,
         origem
-    });
+    };
+    if (compraId) entry.compra_id = compraId;
+    item.historico_custos.unshift(entry);
     if (item.historico_custos.length > 25) item.historico_custos = item.historico_custos.slice(0, 25);
 }
 

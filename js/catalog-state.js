@@ -40,6 +40,9 @@ function getFilteredAndSortedItens() {
         if (cat === 'ESTOQUE_BAIXO') {
             return Number(item.estoque_atual ?? 0) <= Number(item.estoque_minimo ?? 5);
         }
+        if (cat === 'VENDAVEL_AVULSO') {
+            return Boolean(item.vendavel_avulso);
+        }
         return cat === 'Todas' || item.categoria === cat;
     });
 
@@ -125,8 +128,17 @@ function syncCriticalStockButtonUI() {
         if (catalogFilterState.category === 'ESTOQUE_BAIXO') {
             btn.className = 'btn-press px-3 py-2 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/50 text-xs font-bold flex items-center gap-1.5 shadow-sm transition';
         } else {
-            btn.className = `btn-press px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold flex items-center gap-1.5 transition ${lowCount > 0 ? 'text-amber-500 hover:border-amber-500/50' : 'text-slate-400 opacity-60'}`;
+            btn.className = `lotus-btn-secondary ${lowCount > 0 ? 'text-amber-500 hover:border-amber-500/50' : 'text-slate-400 opacity-75'}`;
         }
+    }
+
+    const shopBtn = document.getElementById('btn-open-shopping-list');
+    const shopLabel = document.getElementById('label-shopping-list-btn');
+    if (shopLabel) shopLabel.textContent = lowCount > 0 ? `Lista de Compras (${lowCount})` : 'Lista de Compras';
+    if (shopBtn) {
+        shopBtn.className = lowCount > 0
+            ? 'btn-press px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-xs font-bold inline-flex items-center gap-1.5 hover:bg-amber-500/20 transition shadow-sm whitespace-nowrap shrink-0'
+            : 'lotus-btn-secondary';
     }
 }
 
@@ -186,17 +198,20 @@ function exportItensCSV() {
         showToast('Nenhum insumo cadastrado para exportar.', 'error');
         return;
     }
-    const headers = ['ID', 'Nome', 'Categoria', 'Unidade', 'Custo Unitário (R$)', 'Estoque Atual', 'Estoque Mínimo', 'Valor Total Estoque (R$)', 'Uso em Kits'];
+    const headers = ['ID', 'Nome', 'Categoria', 'Unidade', 'Custo Unitário (R$)', 'Vendável Avulso', 'Preço Venda (R$)', 'Estoque Atual', 'Estoque Mínimo', 'Valor Total Estoque (R$)', 'Uso em Kits'];
     const rows = appState.itens.map(i => {
         const usage = getItemUsageCount(i.id);
         const totalEst = (Number(i.custo || 0) * Number(i.estoque_atual || 0)).toFixed(2).replace('.', ',');
         const custoFmt = Number(i.custo || 0).toFixed(2).replace('.', ',');
+        const pvFmt = Number(i.preco_venda || 0).toFixed(2).replace('.', ',');
         return [
             `"${i.id}"`,
             `"${(i.nome || '').replace(/"/g, '""')}"`,
             `"${i.categoria || 'Outro'}"`,
             `"${i.unidade || 'un'}"`,
             custoFmt,
+            i.vendavel_avulso ? 'Sim' : 'Não',
+            pvFmt,
             Number(i.estoque_atual || 0),
             Number(i.estoque_minimo || 5),
             totalEst,

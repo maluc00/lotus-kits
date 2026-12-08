@@ -12,31 +12,111 @@ function handleHistorySearch(val) {
     renderHistoryView();
 }
 
-function setHistoryTab(tab) {
-    historyActiveTab = tab;
-    const btnEntradas = document.getElementById('btn-history-tab-entradas');
-    const btnSaidas = document.getElementById('btn-history-tab-saidas');
-    const isEntrada = tab === 'entradas';
+function syncHistoryHeaderAndToolbar() {
+    ['vendas', 'entradas', 'saidas'].forEach(key => {
+        const btn = document.getElementById(`btn-history-tab-${key}`);
+        if (!btn) return;
+        const active = key === historyActiveTab;
+        btn.className = `lotus-tab-underline${active ? ' is-active' : ''}`;
+        if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
 
-    if (btnEntradas) {
-        btnEntradas.className = isEntrada
-            ? 'btn-press px-4 py-2 rounded-xl text-xs font-bold transition bg-lotus-accent text-white shadow-sm'
-            : 'btn-press px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white transition';
+    const primaryBtn = document.getElementById('history-primary-cta');
+    const secondaryBtn = document.getElementById('history-secondary-cta');
+    if (primaryBtn) {
+        if (historyActiveTab === 'vendas') {
+            primaryBtn.className = 'lotus-btn-primary';
+            primaryBtn.innerHTML = '<i data-lucide="plus" class="w-3.5 h-3.5"></i> Nova Venda';
+            primaryBtn.onclick = () => openNovaVendaModal();
+        } else if (historyActiveTab === 'entradas') {
+            primaryBtn.className = 'lotus-btn-primary';
+            primaryBtn.innerHTML = '<i data-lucide="plus" class="w-3.5 h-3.5"></i> Nova Compra';
+            primaryBtn.onclick = () => openNovaCompraModal();
+        } else {
+            primaryBtn.className = 'hidden';
+        }
     }
-    if (btnSaidas) {
-        btnSaidas.className = !isEntrada
-            ? 'btn-press px-4 py-2 rounded-xl text-xs font-bold transition bg-lotus-accent text-white shadow-sm'
-            : 'btn-press px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white transition';
+    if (secondaryBtn) {
+        if (historyActiveTab === 'vendas') {
+            secondaryBtn.className = 'lotus-btn-secondary';
+            secondaryBtn.innerHTML = '<i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i> + Compra';
+            secondaryBtn.onclick = () => openNovaCompraModal();
+        } else if (historyActiveTab === 'saidas') {
+            secondaryBtn.className = 'lotus-btn-secondary';
+            secondaryBtn.innerHTML = '<i data-lucide="arrow-down-circle" class="w-3.5 h-3.5"></i> + Baixa Manual';
+            secondaryBtn.onclick = () => openQuickBaixaManualPicker();
+        } else {
+            secondaryBtn.className = 'hidden';
+        }
     }
+
+    const vendasFilters = document.getElementById('history-vendas-filters');
+    if (vendasFilters) vendasFilters.classList.toggle('hidden', historyActiveTab !== 'vendas');
+
+    const searchInput = document.getElementById('history-search-input');
+    if (searchInput) {
+        const placeholders = {
+            vendas: 'Buscar vendas por cliente, item ou método...',
+            entradas: 'Buscar compras por fornecedor ou insumo...',
+            saidas: 'Buscar baixas e montagens por descrição ou item...'
+        };
+        searchInput.placeholder = placeholders[historyActiveTab] || 'Buscar no histórico...';
+    }
+}
+
+async function openQuickBaixaManualPicker() {
+    const itens = Array.isArray(appState.itens) ? appState.itens : [];
+    if (itens.length === 0) {
+        showToast('Cadastre ao menos um insumo antes de lançar baixa manual.', 'info');
+        return;
+    }
+    const res = await openPromptModal({
+        title: 'Selecionar Insumo para Baixa Manual',
+        subtitle: 'Escolha o item do estoque para registrar consumo, perda ou amostra.',
+        icon: 'arrow-down-circle',
+        confirmText: 'Continuar',
+        fields: [{
+            name: 'item_id',
+            label: 'Insumo / Produto',
+            type: 'select',
+            defaultValue: itens[0].id,
+            options: itens.map(i => ({
+                value: i.id,
+                label: `${i.nome} (Saldo: ${formatQty(i.estoque_atual, i.unidade)} ${i.unidade || 'un'})`
+            }))
+        }]
+    });
+    if (res && res.item_id && typeof openBaixaInsumoModal === 'function') {
+        openBaixaInsumoModal(res.item_id);
+    }
+}
+
+function setHistoryTab(tab) {
+    historyActiveTab = ['vendas', 'entradas', 'saidas'].includes(tab) ? tab : 'vendas';
+    syncHistoryHeaderAndToolbar();
     renderHistoryView();
 }
 
 function renderHistoryView() {
+    syncHistoryHeaderAndToolbar();
     const container = document.getElementById('history-content-container');
     if (!container) return;
-    if (historyActiveTab === 'entradas') renderComprasHistory(container);
+    if (historyActiveTab === 'vendas' && typeof renderVendasHistory === 'function') renderVendasHistory(container);
+    else if (historyActiveTab === 'entradas') renderComprasHistory(container);
     else renderBaixasHistory(container);
     if (window.lucide) window.lucide.createIcons();
+}
+
+function updateHistorySummarySlot(html) {
+    const slot = document.getElementById('history-summary-slot');
+    if (!slot) return;
+    if (!html) {
+        slot.classList.add('hidden');
+        slot.innerHTML = '';
+    } else {
+        slot.classList.remove('hidden');
+        slot.innerHTML = html;
+    }
 }
 
 function renderComprasHistory(container) {
@@ -50,13 +130,27 @@ function renderComprasHistory(container) {
     }
 
     if (compras.length === 0) {
+        updateHistorySummarySlot('');
+    } else {
+        const ativas = compras.filter(c => !c.estornado);
+        const totalInvestido = ativas.reduce((acc, c) => acc + (Number(c.valor_total) || 0), 0);
+        updateHistorySummarySlot(`
+            <div class="lotus-summary-strip">
+                ${historySearchTerm ? `<span class="text-[11px] font-bold text-lotus-accent">Filtro:</span>` : ''}
+                <span>Investimento em Compras Ativas: <strong class="text-emerald-500">${formatCurrency(totalInvestido)}</strong></span>
+                <span class="text-slate-300 dark:text-slate-700">•</span>
+                <span>Entradas ativas: <strong class="text-slate-900 dark:text-white">${ativas.length}</strong></span>
+            </div>`);
+    }
+
+    if (compras.length === 0) {
         container.innerHTML = `
             <div class="text-center py-16 px-4 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
                 <div class="w-14 h-14 rounded-2xl bg-lotus-soft border flex items-center justify-center mx-auto mb-3"><i data-lucide="shopping-bag" class="w-7 h-7"></i></div>
                 <h4 class="font-bold text-base">${historySearchTerm ? 'Nenhuma compra encontrada' : 'Nenhuma compra registrada'}</h4>
                 <p class="text-xs text-slate-400 max-w-sm mx-auto mt-1 mb-5">${historySearchTerm ? 'Tente buscar por outro termo ou limpe o campo de busca.' : 'Lance compras de insumos para alimentar o estoque físico e registrar os custos pagos.'}</p>
                 ${!historySearchTerm ? `
-                    <button type="button" onclick="openNovaCompraModal()" class="btn-press px-5 py-2.5 rounded-xl bg-lotus-accent text-white text-xs font-semibold shadow-sm inline-flex items-center gap-2">
+                    <button type="button" onclick="openNovaCompraModal()" class="lotus-btn-secondary">
                         <i data-lucide="plus" class="w-4 h-4"></i> Registrar Primeira Compra
                     </button>
                 ` : ''}
@@ -64,10 +158,7 @@ function renderComprasHistory(container) {
         return;
     }
 
-    const totalInvestido = compras.filter(c => !c.estornado).reduce((acc, c) => acc + (Number(c.valor_total) || 0), 0);
-    const summaryHtml = `<div class="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-xs flex justify-between items-center mb-3"><span class="text-slate-500 dark:text-slate-400 font-medium">Investimento em Compras Ativas:</span><strong class="text-emerald-500 text-sm font-bold">${formatCurrency(totalInvestido)}</strong></div>`;
-
-    container.innerHTML = summaryHtml + `<div class="space-y-3">` + compras.map(c => {
+    container.innerHTML = `<div class="space-y-3">` + compras.map(c => {
         const dateStr = new Date(c.data).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
         const isEstornado = Boolean(c.estornado);
         const itemsHtml = (c.itens || []).map(i => `
@@ -88,8 +179,8 @@ function renderComprasHistory(container) {
                         <span class="text-slate-400">${dateStr}</span>
                         <span class="text-base font-bold text-slate-900 dark:text-white">${formatCurrency(c.valor_total)}</span>
                         ${!isEstornado ? `
-                            <button type="button" onclick="confirmarEstornoCompra('${c.id}')" class="btn-press px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-rose-500/10 hover:text-rose-500 text-xs font-semibold transition flex items-center gap-1">
-                                <i data-lucide="rotate-ccw" class="w-3 h-3"></i> Estornar
+                            <button type="button" onclick="confirmarEstornoCompra('${c.id}')" class="lotus-btn-ghost hover:text-rose-500">
+                                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Estornar
                             </button>` : ''}
                     </div>
                 </div>
@@ -110,19 +201,27 @@ function renderBaixasHistory(container) {
     }
 
     if (baixas.length === 0) {
+        updateHistorySummarySlot('');
+    } else {
+        const ativasCount = baixas.filter(b => !b.estornado).length;
+        updateHistorySummarySlot(`
+            <div class="lotus-summary-strip">
+                ${historySearchTerm ? `<span class="text-[11px] font-bold text-lotus-accent">Filtro:</span>` : ''}
+                <span>Saídas e Montagens Ativas: <strong class="text-lotus-accent">${ativasCount} registro(s)</strong></span>
+            </div>`);
+    }
+
+    if (baixas.length === 0) {
         container.innerHTML = `
             <div class="text-center py-16 px-4 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
                 <div class="w-14 h-14 rounded-2xl bg-lotus-soft border flex items-center justify-center mx-auto mb-3"><i data-lucide="arrow-down-circle" class="w-7 h-7"></i></div>
                 <h4 class="font-bold text-base">${historySearchTerm ? 'Nenhuma movimentação encontrada' : 'Nenhuma saída ou baixa registrada'}</h4>
-                <p class="text-xs text-slate-400 max-w-sm mx-auto mt-1">${historySearchTerm ? 'Tente buscar por outro termo ou limpe o campo de busca.' : 'Baixas avulsas de matérias-primas, vendas de kits prontos e lotes produzidos aparecerão aqui.'}</p>
+                <p class="text-xs text-slate-400 max-w-sm mx-auto mt-1">${historySearchTerm ? 'Tente buscar por outro termo ou limpe o campo de busca.' : 'Baixas manuais de matérias-primas, vendas de kits prontos e montagens aparecerão aqui.'}</p>
             </div>`;
         return;
     }
 
-    const ativas = baixas.filter(b => !b.estornado).length;
-    const summaryHtml = `<div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 text-xs flex justify-between items-center mb-3"><span class="text-slate-500 dark:text-slate-400 font-medium">Saídas e Montagens Ativas:</span><strong class="text-lotus-accent text-sm font-bold">${ativas} registro(s)</strong></div>`;
-
-    container.innerHTML = summaryHtml + `<div class="space-y-3">` + baixas.map(b => {
+    container.innerHTML = `<div class="space-y-3">` + baixas.map(b => {
         const dateStr = new Date(b.data).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
         const isEstornado = Boolean(b.estornado);
         let badgeClass = 'bg-rose-500/10 text-rose-500';
@@ -142,8 +241,8 @@ function renderBaixasHistory(container) {
                     <div class="flex items-center gap-3 text-xs">
                         <span class="text-slate-400">${dateStr}</span>
                         ${!isEstornado ? `
-                            <button type="button" onclick="confirmarEstornoBaixa('${b.id}')" class="btn-press px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-rose-500/10 hover:text-rose-500 text-xs font-semibold transition flex items-center gap-1">
-                                <i data-lucide="rotate-ccw" class="w-3 h-3"></i> Estornar
+                            <button type="button" onclick="confirmarEstornoBaixa('${b.id}')" class="lotus-btn-ghost hover:text-rose-500">
+                                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Estornar
                             </button>` : ''}
                     </div>
                 </div>
