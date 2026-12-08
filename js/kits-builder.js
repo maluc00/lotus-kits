@@ -13,6 +13,10 @@ function openKitBuilderModal(kitId = null) {
     const modalTitle = document.getElementById('kit-builder-modal-title');
     const clearBtn = document.getElementById('btn-clear-draft-kit');
 
+    if (typeof syncCategoryFilterDropdowns === 'function') syncCategoryFilterDropdowns();
+    if (typeof draftKitPhotoDataUrl !== 'undefined') draftKitPhotoDataUrl = null;
+    const elCat = document.getElementById('kit-categoria');
+
     if (kitId) {
         const kit = appState.kits.find(k => k.id === kitId);
         if (!kit) return;
@@ -28,6 +32,7 @@ function openKitBuilderModal(kitId = null) {
         const elExtra = document.getElementById('kit-custo-extra');
 
         if (elNome) elNome.value = kit.nome || '';
+        if (elCat) elCat.value = kit.categoria || 'Kits Temáticos';
         if (elPreco) elPreco.value = Number(kit.preco_venda || 0).toFixed(2);
         if (elCom) elCom.value = Number(kit.valor_comissao || 0);
         if (elExtra) elExtra.value = Number(kit.custo_extra || 0).toFixed(2);
@@ -35,6 +40,7 @@ function openKitBuilderModal(kitId = null) {
         if (modalTitle) modalTitle.textContent = 'Montar Novo Kit Comercial';
         if (clearBtn) clearBtn.classList.remove('hidden');
         resetKitDraft();
+        if (elCat) elCat.value = 'Kits Temáticos';
     }
 
     const searchInput = document.getElementById('kit-search-insumo');
@@ -45,6 +51,7 @@ function openKitBuilderModal(kitId = null) {
     renderDraftKitTable();
     renderKitTargetMarginButtons();
     updateKitPreview();
+    if (typeof renderKitBuilderPhotoSection === 'function') renderKitBuilderPhotoSection();
 
     if (backdrop) {
         backdrop.classList.remove('hidden');
@@ -64,6 +71,7 @@ function closeKitBuilderModal() {
 
 function resetKitDraft() {
     draftKitItems = [];
+    if (typeof draftKitPhotoDataUrl !== 'undefined') draftKitPhotoDataUrl = null;
     const elNome = document.getElementById('kit-nome');
     const elPreco = document.getElementById('kit-preco') || document.getElementById('kit-preco-venda');
     const elCom = document.getElementById('kit-comissao') || document.getElementById('kit-comissao-val');
@@ -335,6 +343,7 @@ function setKitComissaoType(type) {
 
 function saveKit() {
     const nome = document.getElementById('kit-nome')?.value.trim();
+    const categoria = document.getElementById('kit-categoria')?.value || 'Kits Temáticos';
     const preco = Math.max(0, Number(document.getElementById('kit-preco')?.value || document.getElementById('kit-preco-venda')?.value) || 0);
     const comissao = Math.max(0, Number(document.getElementById('kit-comissao')?.value || document.getElementById('kit-comissao-val')?.value) || 0);
     const custoExtra = Math.max(0, Number(document.getElementById('kit-custo-extra')?.value) || 0);
@@ -355,12 +364,14 @@ function saveKit() {
     const cmvInsumos = computeKitItemsCMV(draftKitItems);
     const custoTotalGravado = cmvInsumos + custoExtra;
 
+    let savedKitId = editingKitId;
     if (editingKitId) {
         const idx = appState.kits.findIndex(k => k.id === editingKitId);
         if (idx > -1) {
             appState.kits[idx] = {
                 ...appState.kits[idx],
                 nome,
+                categoria,
                 preco_venda: preco,
                 tipo_comissao: kitComissaoType,
                 valor_comissao: comissao,
@@ -375,16 +386,25 @@ function saveKit() {
         const newKit = {
             id: generateId('kit'),
             nome,
+            categoria,
             preco_venda: preco,
             tipo_comissao: kitComissaoType,
             valor_comissao: comissao,
             custo_extra: custoExtra,
             custo_total_gravado: custoTotalGravado,
             estoque_pronto: 0,
+            foto_id: null,
             itens_snapshot: JSON.parse(JSON.stringify(draftKitItems))
         };
+        savedKitId = newKit.id;
         appState.kits.unshift(newKit);
         showToast(`Kit "${nome}" cadastrado com sucesso!`);
+    }
+
+    if (typeof draftKitPhotoDataUrl !== 'undefined' && draftKitPhotoDataUrl && savedKitId) {
+        if (draftKitPhotoDataUrl === '__REMOVE__' && typeof removePhotoFromEntity === 'function') removePhotoFromEntity('kit', savedKitId);
+        else if (draftKitPhotoDataUrl !== '__REMOVE__' && typeof attachPhotoToEntity === 'function') attachPhotoToEntity('kit', savedKitId, draftKitPhotoDataUrl);
+        draftKitPhotoDataUrl = null;
     }
 
     saveState(true);
@@ -399,7 +419,8 @@ function duplicateKit(kitId) {
         ...JSON.parse(JSON.stringify(orig)),
         id: generateId('kit'),
         nome: `${orig.nome} (Variação)`,
-        estoque_pronto: 0
+        estoque_pronto: 0,
+        foto_id: null
     };
     appState.kits.unshift(copy);
     saveState(true);

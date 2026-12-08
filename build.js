@@ -49,6 +49,10 @@ if (fs.existsSync(gradlePath)) {
 
 const scripts = [
     'js/state.js',
+    'js/categories-data.js',
+    'js/categories-ui.js',
+    'js/media-store.js',
+    'js/media-ui.js',
     'js/ui-theme.js',
     'js/ui.js',
     'js/modals.js',
@@ -60,6 +64,7 @@ const scripts = [
     'js/kits-core.js',
     'js/kits-builder.js',
     'js/kits-ui.js',
+    'js/kits-views.js',
     'js/history-state.js',
     'js/history-ui.js',
     'js/history-modals.js',
@@ -68,11 +73,13 @@ const scripts = [
     'js/sales-modal.js',
     'js/clients-state.js',
     'js/clients-ui.js',
+    'js/clients-profile.js',
     'js/backup-io.js',
     'js/updater-client.js',
     'js/config.js',
     'js/quick-menu.js',
     'js/workbench-intel.js',
+    'js/dashboard-charts.js',
     'js/views-shell.js',
     'js/app.js'
 ];

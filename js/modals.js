@@ -105,12 +105,20 @@ function openPromptModal(config) {
                 const opts = (f.options || []).map(o =>
                     `<option value="${escapeHtml(o.value)}" ${o.value === f.defaultValue ? 'selected' : ''}>${escapeHtml(o.label)}</option>`
                 ).join('');
+                const extraOpt = f.allowCustomNew ? `<option value="__NEW_CATEGORY__">+ Criar Nova Categoria...</option>` : '';
+                const customInput = f.allowCustomNew
+                    ? `<input type="text" id="${inputId}__custom" placeholder="Digite o nome da nova categoria..." class="hidden mt-2 w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-lotus-accent text-sm font-semibold outline-none focus-lotus">`
+                    : '';
+                const onChangeAttr = f.allowCustomNew
+                    ? `onchange="var c=document.getElementById('${inputId}__custom');if(c){c.classList.toggle('hidden',this.value!=='__NEW_CATEGORY__');if(this.value==='__NEW_CATEGORY__')c.focus();}"`
+                    : '';
                 return `
                     <div class="${spanCls}">
                         <label for="${inputId}" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">${escapeHtml(f.label)}</label>
-                        <select id="${inputId}" name="${escapeHtml(f.name)}" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium outline-none focus-lotus">
-                            ${opts}
+                        <select id="${inputId}" name="${escapeHtml(f.name)}" ${onChangeAttr} class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium outline-none focus-lotus">
+                            ${opts}${extraOpt}
                         </select>
+                        ${customInput}
                     </div>
                 `;
             }
@@ -120,6 +128,7 @@ function openPromptModal(config) {
                     <input type="${f.type || 'text'}" id="${inputId}" name="${escapeHtml(f.name)}"
                         value="${escapeHtml(f.defaultValue ?? '')}"
                         placeholder="${escapeHtml(f.placeholder || '')}"
+                        ${f.list ? `list="${escapeHtml(f.list)}"` : ''}
                         ${f.required ? 'required' : ''}
                         ${f.min !== undefined ? `min="${f.min}"` : ''}
                         ${f.step !== undefined ? `step="${f.step}"` : ''}
@@ -149,10 +158,10 @@ function openPromptModal(config) {
                     ${fieldsHtml}
                 </div>
                 <div class="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <button type="button" onclick="closePromptModal(null)" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+                    <button type="button" onclick="closePromptModal(null)" class="lotus-btn-secondary">
                         ${escapeHtml(config.cancelText || 'Cancelar')}
                     </button>
-                    <button type="submit" class="px-4 py-2 rounded-xl bg-lotus-accent text-xs font-bold shadow-sm transition">
+                    <button type="submit" class="lotus-btn-primary">
                         ${escapeHtml(config.confirmText || 'Confirmar')}
                     </button>
                 </div>
@@ -168,12 +177,29 @@ function openPromptModal(config) {
             formEl.addEventListener('submit', (ev) => {
                 ev.preventDefault();
                 const result = {};
+                let customErr = null;
                 (config.fields || []).forEach(f => {
                     const el = document.getElementById(`lotus-prompt-field-${f.name}`);
-                    if (el) {
+                    if (!el) return;
+                    if (f.allowCustomNew && el.value === '__NEW_CATEGORY__') {
+                        const customEl = document.getElementById(`lotus-prompt-field-${f.name}__custom`);
+                        const newName = (customEl?.value || '').trim();
+                        if (!newName) {
+                            customErr = 'Digite o nome da nova categoria.';
+                            return;
+                        }
+                        try {
+                            if (typeof addCustomCategory === 'function') addCustomCategory({ nome: newName });
+                        } catch (e) {}
+                        result[f.name] = newName;
+                    } else {
                         result[f.name] = f.type === 'number' ? Number(el.value) : el.value.trim();
                     }
                 });
+                if (customErr) {
+                    if (typeof showToast === 'function') showToast(customErr, 'error');
+                    return;
+                }
                 if (typeof config.validate === 'function') {
                     const errMsg = config.validate(result);
                     if (errMsg) {

@@ -17,6 +17,7 @@ function openNovaCompraModal(prefillItens = null) {
         }));
     }
 
+    if (typeof syncCategoryFilterDropdowns === 'function') syncCategoryFilterDropdowns();
     const fornInput = document.getElementById('compra-fornecedor');
     if (fornInput) fornInput.value = '';
     const searchInput = document.getElementById('compra-search-insumo');

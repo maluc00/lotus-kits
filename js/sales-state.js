@@ -121,7 +121,12 @@ function registrarVenda(payload = {}) {
 
     // Fase 3: Congelamento financeiro e registro de pagamento
     const brutoRound = Number(valorBruto.toFixed(2));
-    const desconto = Math.min(brutoRound, Math.max(0, Number(payload.desconto) || 0));
+    const tipoDesconto = payload.tipo_desconto === 'percentual' ? 'percentual' : 'fixo';
+    const descontoRaw = payload.desconto_valor !== undefined ? payload.desconto_valor : payload.desconto;
+    const descontoCalc = tipoDesconto === 'percentual'
+        ? (brutoRound * Math.min(100, Math.max(0, Number(descontoRaw) || 0))) / 100
+        : (Number(payload.desconto ?? descontoRaw) || 0);
+    const desconto = Math.min(brutoRound, Math.max(0, Number(descontoCalc.toFixed(2))));
     const valorTotal = Number((brutoRound - desconto).toFixed(2));
     const cmvRound = Number(cmvTotal.toFixed(2));
     const impPct = payload.aliquota_imposto !== undefined
@@ -150,6 +155,7 @@ function registrarVenda(payload = {}) {
         tipo_comissao: tipoComissao,
         valor_comissao: valCom,
         aliquota_imposto: impPct,
+        tipo_desconto: tipoDesconto,
         desconto,
         valor_bruto: brutoRound,
         valor_total: valorTotal,

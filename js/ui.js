@@ -21,6 +21,10 @@ const tabTitles = {
  */
 function switchTab(tabId) {
     if (typeof closeAllLotusMenus === 'function') closeAllLotusMenus();
+    if (activeTab === 'itens' && tabId !== 'itens' && typeof hasPendingStockAdjustments === 'function' && hasPendingStockAdjustments()) {
+        const qtd = getPendingStockChangesList().length;
+        if (typeof showToast === 'function') showToast(`Você tem ${qtd} ajuste(s) pendente(s) no Estoque (ainda não salvos).`, 'info');
+    }
     activeTab = tabId;
 
     document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
@@ -166,6 +170,7 @@ function refreshGlobalIndicators() {
  * Atualiza indicadores globais e apenas a visualização da aba ativa (evita custo em abas ocultas)
  */
 function refreshAllViews() {
+    if (typeof syncCategoryFilterDropdowns === 'function') syncCategoryFilterDropdowns();
     refreshGlobalIndicators();
     const cur = typeof activeTab !== 'undefined' ? activeTab : 'dashboard';
     if (cur === 'dashboard' && typeof renderDashboardShell === 'function') {

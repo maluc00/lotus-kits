@@ -17,6 +17,7 @@ function loadConfigForm() {
     if (elIdeal) elIdeal.value = appState.config.faixas_margem.ideal;
 
     renderDatabaseDiagnostics();
+    if (typeof renderCategoriesConfigCard === 'function') renderCategoriesConfigCard();
     if (typeof syncLotusThemeControlsUI === 'function') syncLotusThemeControlsUI();
     if (typeof syncCurrentVersionBadges === 'function') syncCurrentVersionBadges();
 }
@@ -66,6 +67,11 @@ function renderDatabaseDiagnostics() {
         else undoBtn.classList.add('hidden');
     }
 
+    const photoStats = typeof getStoredPhotosStats === 'function' ? getStoredPhotosStats() : { count: 0, approxKB: 0 };
+    const photoStatHtml = photoStats.count > 0
+        ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-lotus-soft border text-lotus-accent whitespace-nowrap shrink-0">Fotos offline: ${photoStats.count} (~${photoStats.approxKB} KB)</span>`
+        : '';
+
     diagEl.innerHTML = `
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-center w-full">
             <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
@@ -100,7 +106,7 @@ function renderDatabaseDiagnostics() {
                 <span class="text-slate-400">Capital Imobilizado em Estoque:</span>
                 <strong class="text-lotus-accent font-bold ml-1">${formatCurrency(capitalEstoque)}</strong>
             </div>
-            <div>${backupStatusHtml}</div>
+            <div class="flex flex-wrap items-center gap-2">${photoStatHtml}${backupStatusHtml}</div>
         </div>
     `;
 }
@@ -157,11 +163,15 @@ function openClearAllModal() {
                 quantidades_kits: {},
                 quantidades_itens: {},
                 picking_checked: {},
-                ordem_titulo: 'Lote de Bancada'
+                ordem_titulo: 'Lote de Bancada',
+                abater_kits_prontos: false
             };
+            appState.lotes_salvos = [];
             appState.historico_compras = [];
             appState.historico_baixas = [];
             draftKitItems = [];
+            if (typeof clearAllStoredPhotos === 'function') clearAllStoredPhotos();
+            if (typeof ensureCategoriesInitialized === 'function') ensureCategoriesInitialized();
 
             saveState(true);
             refreshAllViews();

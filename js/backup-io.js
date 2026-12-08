@@ -257,9 +257,11 @@ function importBackupJson(event) {
             const nHist = (Array.isArray(parsed.historico_compras) ? parsed.historico_compras.length : 0)
                 + (Array.isArray(parsed.historico_baixas) ? parsed.historico_baixas.length : 0);
 
+            const nFotos = parsed.lotus_photos && typeof parsed.lotus_photos === 'object' ? Object.keys(parsed.lotus_photos).length : 0;
+
             const result = await openPromptModal({
                 title: 'Importar Backup Lótus (JSON)',
-                subtitle: `Encontrados: ${nItens} insumo(s), ${nKits} kit(s), ${nVendas} venda(s), ${nClientes} cliente(s) e ${nHist} mov. de estoque.`,
+                subtitle: `Encontrados: ${nItens} insumo(s), ${nKits} kit(s), ${nVendas} venda(s), ${nClientes} cliente(s)${nFotos > 0 ? `, ${nFotos} foto(s)` : ''} e ${nHist} mov. de estoque.`,
                 icon: 'upload',
                 confirmText: 'Aplicar Importação',
                 cancelText: 'Cancelar',
@@ -327,6 +329,7 @@ function aplicarImportacao(parsed, modo = 'substituir', skipSafetySave = false) 
         };
         const normFn = typeof normalizeCatalogItem === 'function' ? normalizeCatalogItem : (i => ({ ...i }));
         const normCli = typeof normalizeClientRecord === 'function' ? normalizeClientRecord : (c => ({ ...c }));
+        appState.categorias = Array.isArray(parsed.categorias) ? parsed.categorias : [];
         appState.itens = Array.isArray(parsed.itens) ? parsed.itens.map(normFn) : [];
         appState.kits = Array.isArray(parsed.kits) ? parsed.kits.map(k => ({ ...k, estoque_pronto: Number(k.estoque_pronto || 0) })) : [];
         appState.vendas = Array.isArray(parsed.vendas) ? parsed.vendas : [];
@@ -336,12 +339,14 @@ function aplicarImportacao(parsed, modo = 'substituir', skipSafetySave = false) 
         appState.historico_compras = Array.isArray(parsed.historico_compras) ? parsed.historico_compras : [];
         appState.historico_baixas = Array.isArray(parsed.historico_baixas) ? parsed.historico_baixas : [];
         appState.last_backup_export = parsed.last_backup_export || new Date().toISOString();
+        if (typeof ensureCategoriesInitialized === 'function') ensureCategoriesInitialized();
 
         if (parsed.lotus_theme && typeof lotusThemeState !== 'undefined') {
             lotusThemeState = { ...lotusThemeState, ...parsed.lotus_theme };
             applyLotusTheme();
         }
 
+        if (parsed.lotus_photos && typeof importPhotosFromBackupPayload === 'function') importPhotosFromBackupPayload(parsed.lotus_photos, 'substituir');
         saveState(true);
         if (typeof loadConfigForm === 'function') loadConfigForm();
         if (typeof refreshAllViews === 'function') refreshAllViews();
@@ -421,7 +426,14 @@ function aplicarImportacao(parsed, modo = 'substituir', skipSafetySave = false) 
         const addVendas = mergeById(appState.vendas, parsed.vendas);
         appState.vendas.sort((a, b) => new Date(b.data_criacao || 0) - new Date(a.data_criacao || 0));
         const addClientes = mergeById(appState.clientes, parsed.clientes, normCli);
+        if (!Array.isArray(appState.categorias)) appState.categorias = [];
+        const catNames = new Set(appState.categorias.map(c => norm(c?.nome)));
+        (Array.isArray(parsed.categorias) ? parsed.categorias : []).forEach(c => {
+            if (c && c.nome && !catNames.has(norm(c.nome))) { appState.categorias.push({ ...c }); catNames.add(norm(c.nome)); }
+        });
+        if (typeof ensureCategoriesInitialized === 'function') ensureCategoriesInitialized();
 
+        if (parsed.lotus_photos && typeof importPhotosFromBackupPayload === 'function') importPhotosFromBackupPayload(parsed.lotus_photos, 'mesclar');
         saveState(true);
         if (typeof loadConfigForm === 'function') loadConfigForm();
         if (typeof refreshAllViews === 'function') refreshAllViews();

@@ -5,7 +5,49 @@
  * ============================================================================
  */
 
+const PORTFOLIO_VIEW_KEY = 'lotus_portfolio_view';
 var portfolioTypeFilter = 'todos'; // 'todos' | 'kits' | 'avulsos'
+var portfolioCategoryFilter = 'Todas';
+var portfolioViewMode = (function () {
+    try {
+        const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(PORTFOLIO_VIEW_KEY) : null;
+        return ['cards', 'list', 'gallery'].includes(saved) ? saved : 'cards';
+    } catch (e) { return 'cards'; }
+})();
+
+function syncPortfolioViewButtonsUI() {
+    const activeCls = 'btn-press px-2.5 py-1.5 rounded-lg text-xs font-bold bg-lotus-accent text-white shadow-sm flex items-center gap-1 transition';
+    const idleCls = 'btn-press px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1 transition';
+    ['cards', 'list', 'gallery'].forEach(mode => {
+        const btn = document.getElementById(`btn-view-${mode}`);
+        if (btn) btn.className = mode === portfolioViewMode ? activeCls : idleCls;
+    });
+}
+
+function setPortfolioViewMode(mode) {
+    portfolioViewMode = ['cards', 'list', 'gallery'].includes(mode) ? mode : 'cards';
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem(PORTFOLIO_VIEW_KEY, portfolioViewMode); } catch (e) {}
+    syncPortfolioViewButtonsUI();
+    renderKitsCards();
+}
+
+function setPortfolioCategoryFilter(cat) {
+    portfolioCategoryFilter = String(cat || 'Todas');
+    const sel = document.getElementById('filter-kit-category');
+    if (sel) sel.value = portfolioCategoryFilter;
+    renderKitsCards();
+}
+
+function resetPortfolioFilters() {
+    const s = document.getElementById('filter-kit-search');
+    const st = document.getElementById('filter-kit-status');
+    const c = document.getElementById('filter-kit-category');
+    if (s) s.value = '';
+    if (st) st.value = 'todas';
+    portfolioCategoryFilter = 'Todas';
+    if (c) c.value = 'Todas';
+    setPortfolioTypeFilter('todos');
+}
 
 function setPortfolioTypeFilter(type) {
     portfolioTypeFilter = ['kits', 'avulsos'].includes(type) ? type : 'todos';
@@ -28,9 +70,15 @@ function renderKitPortfolioCard(kit) {
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4 flex flex-col justify-between hover:border-lotus-accent/60 transition">
             <div class="space-y-3">
                 <div class="flex items-start justify-between gap-2">
-                    <div class="min-w-0 flex-1">
-                        <span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 mb-1">Kit</span>
-                        <h4 class="font-bold text-base leading-snug">${escapeHtml(kit.nome)}</h4>
+                    <div class="flex items-start gap-2.5 min-w-0 flex-1">
+                        ${typeof _buildPortfolioThumbSlot === 'function' ? _buildPortfolioThumbSlot('kit', kit, 'w-11 h-11 rounded-xl') : ''}
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                                <span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">Kit</span>
+                                ${getCategoryBadge(kit.categoria || 'Kits Temáticos')}
+                            </div>
+                            <button type="button" onclick="openPortfolioQuickPreview('kit', '${kit.id}')" class="font-bold text-base leading-snug text-left hover:text-lotus-accent transition block w-full">${escapeHtml(kit.nome)}</button>
+                        </div>
                     </div>
                     ${getSemaphoreBadgeHTML(m.margem)}
                 </div>
@@ -81,6 +129,7 @@ function renderKitPortfolioCard(kit) {
                 <div class="flex items-center gap-1.5">
                     <button type="button" onclick="openMontarKitModal('${kit.id}')" class="lotus-btn-secondary"><i data-lucide="hammer" class="w-3.5 h-3.5 text-emerald-500"></i> Montar</button>
                     ${typeof buildLotusOverflowMenu === 'function' ? buildLotusOverflowMenu('kit-menu-' + kit.id, [
+                        { label: 'Foto de Referência', icon: 'camera', onclick: `pickPhotoForEntity('kit', '${kit.id}')` },
                         { label: 'Editar Kit', icon: 'pencil', onclick: `openKitBuilderModal('${kit.id}')` },
                         { label: 'Duplicar', icon: 'copy', onclick: `duplicateKit('${kit.id}')` },
                         { label: 'Baixa Manual (Perda/Amostra)', icon: 'package-minus', onclick: `openBaixarKitProntoModal('${kit.id}')` },
@@ -105,9 +154,16 @@ function renderSingleProductCard(item) {
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4 flex flex-col justify-between hover:border-lotus-accent/60 transition">
             <div class="space-y-3">
                 <div class="flex items-start justify-between gap-2">
-                    <div class="min-w-0 flex-1">
-                        <span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-lotus-soft border text-lotus-accent mb-1">Produto Avulso</span>
-                        <h4 class="font-bold text-base leading-snug">${escapeHtml(item.nome)}</h4>
+                    <div class="flex items-start gap-2.5 min-w-0 flex-1">
+                        ${typeof _buildPortfolioThumbSlot === 'function' ? _buildPortfolioThumbSlot('avulso', item, 'w-11 h-11 rounded-xl') : ''}
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                                <span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-lotus-soft border text-lotus-accent">Produto Avulso</span>
+                                ${getCategoryBadge(item.categoria)}
+                            </div>
+                            <button type="button" onclick="openPortfolioQuickPreview('avulso', '${item.id}')" class="font-bold text-base leading-snug text-left hover:text-lotus-accent transition block w-full">${escapeHtml(item.nome)}</button>
+                            ${item.marca ? `<span class="text-[11px] text-slate-400 block mt-0.5">${escapeHtml(item.marca)}</span>` : ''}
+                        </div>
                     </div>
                     ${getSemaphoreBadgeHTML(m.margem)}
                 </div>
@@ -134,6 +190,7 @@ function renderSingleProductCard(item) {
                 <div class="flex items-center gap-1.5">
                     <button type="button" onclick="loadItemIntoQuickCalc('${item.id}')" class="lotus-btn-secondary"><i data-lucide="calculator" class="w-3.5 h-3.5 text-lotus-accent"></i> Simular</button>
                     ${typeof buildLotusOverflowMenu === 'function' ? buildLotusOverflowMenu('avulso-menu-' + item.id, [
+                        { label: 'Foto de Referência', icon: 'camera', onclick: `pickPhotoForEntity('item', '${item.id}')` },
                         { label: 'Editar Produto', icon: 'pencil', onclick: `openInsumoModal('${item.id}')` },
                         { label: 'Duplicar', icon: 'copy', onclick: `duplicateCatalogItem('${item.id}')` },
                         { label: 'Baixa Manual (Perda/Amostra)', icon: 'arrow-down-circle', onclick: `openBaixaInsumoModal('${item.id}')` }
@@ -143,26 +200,48 @@ function renderSingleProductCard(item) {
         </div>`;
 }
 
+function _kitMatchesCategory(kit, catKey) {
+    const kCat = normalizeSearch(kit.categoria || 'Kits Temáticos');
+    if (kCat === catKey) return true;
+    return (kit.itens_snapshot || []).some(snap => {
+        const ref = (appState.itens || []).find(i => i.id === snap.item_id) || (appState.itens || []).find(i => i.nome === snap.nome_snapshot);
+        return ref && normalizeSearch(ref.categoria) === catKey;
+    });
+}
+
 function renderKitsCards() {
     const container = document.getElementById('kits-cards-container');
     if (!container) return;
+    syncPortfolioViewButtonsUI();
 
     const search = normalizeSearch(document.getElementById('filter-kit-search')?.value || '');
     const rawStatus = document.getElementById('filter-kit-status')?.value;
     const status = ['todas', 'excelente', 'ideal', 'atencao', 'critica'].includes(rawStatus) ? rawStatus : 'todas';
+    const catSelect = document.getElementById('filter-kit-category');
+    const rawCat = catSelect?.value;
+    const validCat = rawCat && (rawCat === 'Todas' || (typeof getAllCategories === 'function' && getAllCategories().some(c => c.nome === rawCat)));
+    const activeCat = validCat ? rawCat : portfolioCategoryFilter;
+    portfolioCategoryFilter = activeCat || 'Todas';
+    const catKey = portfolioCategoryFilter !== 'Todas' ? normalizeSearch(portfolioCategoryFilter) : '';
 
     const showKits = portfolioTypeFilter === 'todos' || portfolioTypeFilter === 'kits';
     const showAvulsos = portfolioTypeFilter === 'todos' || portfolioTypeFilter === 'avulsos';
 
     const avulsosBase = (appState.itens || []).filter(i => Boolean(i.vendavel_avulso));
     const filteredKits = showKits ? (appState.kits || []).filter(kit => {
-        if (search && !normalizeSearch(kit.nome).includes(search)) return false;
+        if (search) {
+            const matchNome = normalizeSearch(kit.nome).includes(search) || normalizeSearch(kit.categoria || '').includes(search);
+            const matchSnap = (kit.itens_snapshot || []).some(s => normalizeSearch(s.nome_snapshot).includes(search));
+            if (!matchNome && !matchSnap) return false;
+        }
+        if (catKey && !_kitMatchesCategory(kit, catKey)) return false;
         if (status !== 'todas' && getSemaphoreClassKey(getSavedKitMetrics(kit).margem) !== status) return false;
         return true;
     }) : [];
 
     const filteredAvulsos = showAvulsos ? avulsosBase.filter(item => {
-        if (search && !normalizeSearch(item.nome).includes(search)) return false;
+        if (search && !normalizeSearch(item.nome).includes(search) && !normalizeSearch(item.marca || '').includes(search) && !normalizeSearch(item.categoria).includes(search)) return false;
+        if (catKey && normalizeSearch(item.categoria) !== catKey) return false;
         if (status !== 'todas') {
             const m = typeof getItemSaleMetrics === 'function' ? getItemSaleMetrics(item) : { margem: 0 };
             if (getSemaphoreClassKey(m.margem) !== status) return false;
@@ -189,14 +268,32 @@ function renderKitsCards() {
         container.innerHTML = `
             <div class="text-center py-12 px-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-400 space-y-3">
                 <i data-lucide="search-x" class="w-10 h-10 mx-auto opacity-50"></i>
-                <div><p class="text-sm font-semibold text-slate-700 dark:text-slate-200">Nenhum produto ou kit encontrado</p><p class="text-xs text-slate-500 mt-0.5">Tente limpar a busca ou alternar entre Todos, Kits e Avulsos.</p></div>
-                <button type="button" onclick="document.getElementById('filter-kit-search').value = ''; document.getElementById('filter-kit-status').value = 'todas'; setPortfolioTypeFilter('todos');" class="lotus-btn-secondary">Limpar Filtros</button>
+                <div><p class="text-sm font-semibold text-slate-700 dark:text-slate-200">Nenhum produto ou kit encontrado</p><p class="text-xs text-slate-500 mt-0.5">Tente limpar a busca, categoria ou alternar entre Todos, Kits e Avulsos.</p></div>
+                <button type="button" onclick="resetPortfolioFilters()" class="lotus-btn-secondary">Limpar Filtros</button>
             </div>`;
         if (window.lucide) window.lucide.createIcons();
         return;
     }
 
-    container.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">${filteredKits.map(renderKitPortfolioCard).join('')}${filteredAvulsos.map(renderSingleProductCard).join('')}</div>`;
+    const totalShown = filteredKits.length + filteredAvulsos.length;
+    const summaryHtml = `
+        <div class="lotus-summary-strip mb-3">
+            <span>Exibindo <strong>${totalShown}</strong> item(ns):</span>
+            <span><strong>${filteredKits.length}</strong> kit(s)</span>
+            <span class="text-slate-300 dark:text-slate-700">•</span>
+            <span><strong>${filteredAvulsos.length}</strong> avulso(s)</span>
+            ${catKey ? `<span class="text-slate-300 dark:text-slate-700">•</span><span>Categoria: <strong>${escapeHtml(portfolioCategoryFilter)}</strong></span>` : ''}
+        </div>`;
+
+    let bodyHtml = '';
+    if (portfolioViewMode === 'list' && typeof renderPortfolioListView === 'function') {
+        bodyHtml = renderPortfolioListView(filteredKits, filteredAvulsos);
+    } else if (portfolioViewMode === 'gallery' && typeof renderPortfolioGalleryView === 'function') {
+        bodyHtml = renderPortfolioGalleryView(filteredKits, filteredAvulsos);
+    } else {
+        bodyHtml = `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">${filteredKits.map(renderKitPortfolioCard).join('')}${filteredAvulsos.map(renderSingleProductCard).join('')}</div>`;
+    }
+    container.innerHTML = `${summaryHtml}${bodyHtml}`;
     if (window.lucide) window.lucide.createIcons();
 }
 

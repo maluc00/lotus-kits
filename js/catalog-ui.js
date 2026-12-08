@@ -10,6 +10,7 @@
 function buildCatalogItemMenu(item, prefix) {
     if (typeof buildLotusOverflowMenu !== 'function') return '';
     return buildLotusOverflowMenu(`item-menu-${prefix}-${item.id}`, [
+        { label: 'Foto de Referência', icon: 'camera', onclick: `pickPhotoForEntity('item', '${item.id}')` },
         { label: 'Baixa Manual (Perda/Amostra)', icon: 'arrow-down-circle', onclick: `openBaixaInsumoModal('${item.id}')` },
         { label: 'Histórico de Custo', icon: 'trending-up', onclick: `openItemCostHistoryModal('${item.id}')` },
         { label: 'Duplicar', icon: 'copy', onclick: `duplicateCatalogItem('${item.id}')` },
@@ -17,17 +18,56 @@ function buildCatalogItemMenu(item, prefix) {
     ], { ariaLabel: `Ações de ${item.nome}` });
 }
 
-/**
- * Renderiza a tabela do Catálogo de Insumos em largura total (100%) com paginação
- */
+function _buildCatalogStockStepperHtml(item, isMobile = false) {
+    const estAtual = Math.max(0, Number(item.estoque_atual ?? 0));
+    const estMin = Number(item.estoque_minimo ?? 5);
+    const unit = item.unidade || 'un';
+    const delta = typeof getPendingStockDelta === 'function' ? getPendingStockDelta(item.id) : 0;
+    const previewQty = Math.max(0, Number((estAtual + delta).toFixed(2)));
+    const isPending = Math.abs(delta) >= 0.001;
+    const isLow = previewQty <= estMin;
+    const btnSize = isMobile ? 'w-9 h-9 rounded-xl text-sm' : 'w-7 h-7 rounded-lg text-xs';
+    const padBadge = isMobile ? 'px-2.5 py-1.5' : 'px-2.5 py-1';
+    const sign = delta > 0 ? '+' : '';
+    const deltaCls = delta > 0 ? 'text-emerald-500' : 'text-rose-500';
+    const badgeCls = isPending
+        ? 'bg-pink-500/15 text-lotus-accent border border-lotus-accent/40'
+        : (isLow ? 'bg-amber-500/15 text-amber-500 border border-amber-500/30' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300');
+    const badgeTxt = isPending
+        ? `${formatQty(estAtual, unit)} &rarr; <strong>${formatQty(previewQty, unit)}</strong> <span class="${deltaCls} font-bold">(${sign}${formatQty(delta, unit)})</span>`
+        : `${!isMobile && isLow ? '<span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse shrink-0"></span>' : ''}${formatQty(estAtual, unit)} ${escapeHtml(unit)}`;
+
+    return `
+        <div class="inline-flex items-center gap-1.5">
+            <button type="button" onclick="quickStepItemStock('${item.id}', -1)" ${previewQty <= 0 ? 'disabled' : ''} class="btn-press ${btnSize} bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold flex items-center justify-center ${previewQty <= 0 ? 'opacity-40 cursor-not-allowed' : ''}" title="Ajustar -1 (pendente de confirmação)" aria-label="Reduzir estoque de ${escapeHtml(item.nome)}">-</button>
+            <span class="inline-flex items-center gap-1 ${padBadge} rounded-full text-xs font-semibold whitespace-nowrap shrink-0 ${badgeCls}" title="Mínimo de Alerta: ${estMin} ${escapeHtml(unit)}">${badgeTxt}</span>
+            <button type="button" onclick="quickStepItemStock('${item.id}', 1)" class="btn-press ${btnSize} bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold flex items-center justify-center" title="Ajustar +1 (pendente de confirmação)" aria-label="Adicionar estoque de ${escapeHtml(item.nome)}">+</button>
+        </div>`;
+}
+
 function renderItensList() {
     const container = document.getElementById('itens-list-container');
     if (!container) return;
 
     const filtered = getFilteredAndSortedItens();
     const pag = getCatalogPagination(filtered);
+    const pendingChanges = typeof getPendingStockChangesList === 'function' ? getPendingStockChangesList() : [];
+    const pendingIds = new Set(pendingChanges.map(c => c.id));
+    const pendingBarHtml = pendingChanges.length > 0 ? `
+        <div id="catalog-pending-bar" class="mb-4 p-3.5 rounded-2xl bg-lotus-soft border border-lotus-accent/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+            <div class="min-w-0">
+                <p class="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-2"><i data-lucide="alert-circle" class="w-4 h-4 text-lotus-accent shrink-0"></i><span>${pendingChanges.length} item(ns) com ajuste de estoque pendente (não salvo)</span></p>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">${pendingChanges.map(c => `${escapeHtml(c.nome)}: ${c.delta > 0 ? '+' : ''}${formatQty(c.delta, c.unidade)}`).join(' • ')}</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="discardPendingStockAdjustments()" class="lotus-btn-secondary">Descartar</button>
+                <button type="button" onclick="confirmPendingStockAdjustmentsModal()" class="lotus-btn-primary">Confirmar Alterações (${pendingChanges.length})</button>
+            </div>
+        </div>` : '';
 
-    const valorTotalInventario = appState.itens.reduce((acc, i) => acc + ((Number(i.custo) || 0) * (Number(i.estoque_atual) || 0)), 0);
+    const capBreakdown = typeof computeInventoryCapitalBreakdown === 'function'
+        ? computeInventoryCapitalBreakdown()
+        : { insumos: appState.itens.reduce((acc, i) => acc + ((Number(i.custo) || 0) * (Number(i.estoque_atual) || 0)), 0), kitsProntos: 0, total: 0 };
     const lowStockTotal = appState.itens.filter(i => Number(i.estoque_atual ?? 0) <= Number(i.estoque_minimo ?? 5)).length;
 
     // Sincroniza indicador rápido de contagem no topo
@@ -62,7 +102,7 @@ function renderItensList() {
     }
 
     if (filtered.length === 0) {
-        container.innerHTML = `
+        container.innerHTML = `${pendingBarHtml}
             <div class="text-center py-12 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-400">
                 <i data-lucide="search-x" class="w-10 h-10 mx-auto mb-2 opacity-50"></i>
                 <p class="text-sm font-semibold">Nenhum insumo encontrado</p>
@@ -75,19 +115,19 @@ function renderItensList() {
 
     const mobileCardsHtml = pag.pagedItems.map(item => {
         const usage = getItemUsageCount(item.id);
-        const estAtual = Number(item.estoque_atual ?? 0);
-        const estMin = Number(item.estoque_minimo ?? 5);
-        const isLowStock = estAtual <= estMin;
         const unit = item.unidade || 'un';
         const avulsoBadge = item.vendavel_avulso
             ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-lotus-soft border text-lotus-accent whitespace-nowrap shrink-0">Avulso • ${formatCurrency(item.preco_venda || 0)}</span>`
             : '';
         return `
-            <div class="p-4 space-y-3">
+            <div class="p-4 space-y-3 ${pendingIds.has(item.id) ? 'bg-pink-500/5 dark:bg-pink-500/10' : ''}">
                 <div class="flex items-start justify-between gap-2">
-                    <div class="min-w-0 flex-1">
-                        <span class="font-bold text-sm text-slate-900 dark:text-white block truncate">${escapeHtml(item.nome)}</span>
-                        <div class="flex flex-wrap items-center gap-1.5 mt-1">${getCategoryBadge(item.categoria)}${avulsoBadge}<span class="text-[11px] text-slate-400">${usage > 0 ? `${usage} kit(s)` : 'Sem kit'}</span></div>
+                    <div class="flex items-start gap-2.5 min-w-0 flex-1">
+                        ${typeof _buildPortfolioThumbSlot === 'function' ? _buildPortfolioThumbSlot('item', item, 'w-10 h-10 rounded-xl') : ''}
+                        <div class="min-w-0 flex-1">
+                            <span class="font-bold text-sm text-slate-900 dark:text-white block truncate">${escapeHtml(item.nome)}</span>
+                            <div class="flex flex-wrap items-center gap-1.5 mt-1">${getCategoryBadge(item.categoria)}${avulsoBadge}${item.marca ? `<span class="text-[11px] text-slate-400 truncate">${escapeHtml(item.marca)}</span>` : ''}<span class="text-[11px] text-slate-400">${usage > 0 ? `${usage} kit(s)` : 'Sem kit'}</span></div>
+                        </div>
                     </div>
                     <div class="text-right shrink-0">
                         <span class="text-[10px] text-slate-400 block uppercase">Custo</span>
@@ -95,11 +135,7 @@ function renderItensList() {
                     </div>
                 </div>
                 <div class="flex items-center justify-between gap-2 pt-1">
-                    <div class="inline-flex items-center gap-1.5">
-                        <button type="button" onclick="quickStepItemStock('${item.id}', -1)" class="btn-press w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-sm flex items-center justify-center" title="Ajuste rápido de inventário (-1) — não gera venda/compra" aria-label="Reduzir estoque de ${escapeHtml(item.nome)}">-</button>
-                        <span class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 ${isLowStock ? 'bg-amber-500/15 text-amber-500 border border-amber-500/30' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}">${formatQty(estAtual, unit)} ${escapeHtml(unit)}</span>
-                        <button type="button" onclick="quickStepItemStock('${item.id}', 1)" class="btn-press w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-sm flex items-center justify-center" title="Ajuste rápido de inventário (+1) — não gera venda/compra" aria-label="Adicionar estoque de ${escapeHtml(item.nome)}">+</button>
-                    </div>
+                    ${_buildCatalogStockStepperHtml(item, true)}
                     <div class="inline-flex items-center gap-1.5">
                         <button type="button" onclick="openInsumoModal('${item.id}')" class="lotus-btn-secondary px-3 py-1.5" aria-label="Editar ${escapeHtml(item.nome)}"><i data-lucide="pencil" class="w-3.5 h-3.5"></i> Editar</button>
                         ${buildCatalogItemMenu(item, 'mob')}
@@ -108,7 +144,7 @@ function renderItensList() {
             </div>`;
     }).join('');
 
-    container.innerHTML = `
+    container.innerHTML = `${pendingBarHtml}
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
             <div class="md:hidden divide-y divide-slate-100 dark:divide-slate-800/70">${mobileCardsHtml}</div>
             <div class="hidden md:block overflow-x-auto rounded-t-2xl">
@@ -126,36 +162,26 @@ function renderItensList() {
                     <tbody class="divide-y divide-slate-100 dark:divide-slate-800/70 text-sm">
                         ${pag.pagedItems.map(item => {
                             const usage = getItemUsageCount(item.id);
-                            const estAtual = Number(item.estoque_atual ?? 0);
-                            const estMin = Number(item.estoque_minimo ?? 5);
-                            const isLowStock = estAtual <= estMin;
                             const unit = item.unidade || 'un';
                             const avulsoBadgeDesk = item.vendavel_avulso
                                 ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-lotus-soft border text-lotus-accent whitespace-nowrap shrink-0">Avulso • ${formatCurrency(item.preco_venda || 0)}</span>`
                                 : '';
 
                             return `
-                                <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                                <tr class="${pendingIds.has(item.id) ? 'bg-pink-500/5 dark:bg-pink-500/10' : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40'} transition">
                                     <td class="py-3.5 px-4 font-medium">
-                                        <div class="flex items-center gap-2 flex-wrap">
+                                        <div class="flex items-center gap-2.5 flex-wrap">
+                                            ${typeof _buildPortfolioThumbSlot === 'function' ? _buildPortfolioThumbSlot('item', item, 'w-8 h-8 rounded-lg') : ''}
                                             <span class="font-semibold text-slate-900 dark:text-white">${escapeHtml(item.nome)}</span>
                                             <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-400 font-normal shrink-0">
                                                 ${escapeHtml(unit)}
                                             </span>
+                                            ${item.marca ? `<span class="text-[11px] text-slate-400">${escapeHtml(item.marca)}</span>` : ''}
                                             ${avulsoBadgeDesk}
                                         </div>
                                     </td>
                                     <td class="py-3.5 px-3">${getCategoryBadge(item.categoria)}</td>
-                                    <td class="py-3.5 px-3 text-center">
-                                        <div class="inline-flex items-center gap-1.5">
-                                            <button type="button" onclick="quickStepItemStock('${item.id}', -1)" class="btn-press w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs transition flex items-center justify-center" title="Ajuste rápido de inventário (-1) — não gera venda/compra" aria-label="Reduzir 1 unidade do estoque de ${escapeHtml(item.nome)}">-</button>
-                                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 ${isLowStock ? 'bg-amber-500/15 text-amber-500 dark:text-amber-400 border border-amber-500/30' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}" title="Mínimo de Alerta: ${estMin} ${unit}">
-                                                ${isLowStock ? '<span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse shrink-0"></span>' : ''}
-                                                ${formatQty(estAtual, unit)} ${escapeHtml(unit)}
-                                            </span>
-                                            <button type="button" onclick="quickStepItemStock('${item.id}', 1)" class="btn-press w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs transition flex items-center justify-center" title="Ajuste rápido de inventário (+1) — não gera venda/compra" aria-label="Adicionar 1 unidade ao estoque de ${escapeHtml(item.nome)}">+</button>
-                                        </div>
-                                    </td>
+                                    <td class="py-3.5 px-3 text-center">${_buildCatalogStockStepperHtml(item, false)}</td>
                                     <td class="py-3.5 px-3 text-center whitespace-nowrap">
                                         ${usage > 0
                                             ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-lotus-soft border">${usage} kit(s)</span>`
@@ -211,7 +237,7 @@ function renderItensList() {
 
         <div class="text-[11px] text-slate-400 flex flex-col sm:flex-row items-center justify-between gap-2 pt-2 px-1">
             <span>${lowStockTotal > 0 ? `<strong class="text-amber-500 font-bold">${lowStockTotal} insumo(s) em alerta de estoque baixo</strong>` : 'Todos os insumos com estoque saudável'}</span>
-            <span>Capital Imobilizado em Estoque: <strong class="text-slate-800 dark:text-slate-200">${formatCurrency(valorTotalInventario)}</strong></span>
+            <span>Capital em Insumos: <strong class="text-slate-800 dark:text-slate-200">${formatCurrency(capBreakdown.insumos)}</strong>${capBreakdown.kitsProntos > 0 ? ` • Prontos: <strong>${formatCurrency(capBreakdown.kitsProntos)}</strong>` : ''}</span>
         </div>
     `;
 
@@ -226,6 +252,15 @@ async function openInsumoModal(editId = null, opts = {}) {
     const existing = isEdit ? appState.itens.find(i => i.id === editId) : null;
     const defaultAvulso = existing ? (existing.vendavel_avulso ? 'sim' : 'nao') : (opts.defaultVendavel ? 'sim' : 'nao');
 
+    if (typeof syncCategoryFilterDropdowns === 'function') syncCategoryFilterDropdowns();
+    const catOptions = typeof getCategorySelectOptions === 'function'
+        ? getCategorySelectOptions(false)
+        : [
+            { value: 'Géis & Lubrificantes', label: 'Géis & Lubrificantes' },
+            { value: 'Embalagem', label: 'Embalagem' },
+            { value: 'Outro', label: 'Outro' }
+        ];
+
     const values = await openPromptModal({
         title: isEdit ? 'Editar Insumo / Produto' : (opts.defaultVendavel ? 'Novo Produto Avulso' : 'Novo Insumo / Produto'),
         subtitle: isEdit ? `Atualize estoque, custo e venda avulsa de "${existing?.nome}"` : 'Cadastre matérias-primas ou habilite venda avulsa sobre o mesmo estoque.',
@@ -234,14 +269,9 @@ async function openInsumoModal(editId = null, opts = {}) {
         size: 'xl',
         twoColumns: true,
         fields: [
-            { name: 'nome', label: 'Nome do Item *', type: 'text', defaultValue: existing?.nome || '', placeholder: 'Ex: Vela Aromática Vanilla 100g', required: true, fullWidth: true },
-            { name: 'categoria', label: 'Categoria', type: 'select', defaultValue: existing?.categoria || 'Produto', options: [
-                { value: 'Produto', label: 'Produto Acabado' },
-                { value: 'Embalagem', label: 'Embalagem' },
-                { value: 'Brinde', label: 'Brinde' },
-                { value: 'Etiqueta', label: 'Etiqueta / Tag' },
-                { value: 'Outro', label: 'Outro Insumo' }
-            ]},
+            { name: 'nome', label: 'Nome do Item *', type: 'text', defaultValue: existing?.nome || '', placeholder: 'Ex: Gel Beijável Morango 60g', required: true, fullWidth: true },
+            { name: 'categoria', label: 'Categoria', type: 'select', defaultValue: existing?.categoria || 'Géis & Lubrificantes', options: catOptions, allowCustomNew: true },
+            { name: 'marca', label: 'Marca / Fornecedor', type: 'text', defaultValue: existing?.marca || '', placeholder: 'Ex: INTT, Hot Flowers, Sexy Fantasy', list: 'lotus-suppliers-datalist' },
             { name: 'unidade', label: 'Unidade de Medida', type: 'select', defaultValue: existing?.unidade || 'un', options: [
                 { value: 'un', label: 'un (Unidade)' }, { value: 'm', label: 'm (Metros)' },
                 { value: 'cm', label: 'cm (Centímetros)' }, { value: 'g', label: 'g (Gramas)' },
@@ -272,7 +302,8 @@ async function openInsumoModal(editId = null, opts = {}) {
     if (!values || !values.nome) return;
 
     const nome = values.nome.trim();
-    const categoria = values.categoria || 'Produto';
+    const categoria = values.categoria || 'Géis & Lubrificantes';
+    const marca = String(values.marca || '').trim();
     const unidade = values.unidade || 'un';
     const custo = Math.max(0, Number(values.custo) || 0);
     const estoque_atual = Math.max(0, Number(values.estoque_atual) || 0);
@@ -296,6 +327,7 @@ async function openInsumoModal(editId = null, opts = {}) {
         }
         existing.nome = nome;
         existing.categoria = categoria;
+        existing.marca = marca;
         existing.unidade = unidade;
         existing.custo = custo;
         existing.estoque_atual = estoque_atual;
@@ -304,6 +336,7 @@ async function openInsumoModal(editId = null, opts = {}) {
         existing.preco_venda = preco_venda;
         existing.tipo_comissao = tipo_comissao;
         existing.valor_comissao = valor_comissao;
+        if (typeof clearPendingStockForItem === 'function') clearPendingStockForItem(editId);
 
         saveState(true);
         renderItensList();
@@ -329,6 +362,7 @@ async function openInsumoModal(editId = null, opts = {}) {
             id: generateId('item'),
             nome,
             categoria,
+            marca,
             unidade,
             custo,
             estoque_atual,
@@ -370,6 +404,7 @@ function confirmDeleteItem(id) {
             const removedIdx = appState.itens.findIndex(i => i.id === id);
             const snapshot = JSON.parse(JSON.stringify(item));
             appState.itens = appState.itens.filter(i => i.id !== id);
+            if (typeof clearPendingStockForItem === 'function') clearPendingStockForItem(id);
             saveState(true);
             renderItensList();
             if (typeof populateKitInsumosSelect === 'function') populateKitInsumosSelect();

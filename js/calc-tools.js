@@ -244,6 +244,10 @@ async function saveSimulatedAsInsumo() {
     const pvSim = calcMode === 'B' ? Math.max(0, Number(lastCalculatedSuggestedPrice) || 0) : Math.max(0, Number(elPreco ? elPreco.value : 0) || 0);
     const comSim = Math.max(0, Number(elCom ? elCom.value : 0) || 0);
 
+    const catOptions = typeof getCategorySelectOptions === 'function'
+        ? getCategorySelectOptions(false)
+        : [{ value: 'Géis & Lubrificantes', label: 'Géis & Lubrificantes' }, { value: 'Embalagem', label: 'Embalagem' }, { value: 'Outro', label: 'Outro' }];
+
     const formValues = await openPromptModal({
         title: 'Salvar Simulação no Estoque',
         subtitle: `CMV: ${formatCurrency(custo)} • Preço simulado: ${formatCurrency(pvSim)}`,
@@ -252,11 +256,8 @@ async function saveSimulatedAsInsumo() {
         size: 'lg',
         twoColumns: true,
         fields: [
-            { name: 'nome', label: 'Nome do Produto / Insumo *', type: 'text', defaultValue: '', placeholder: 'Ex: Vela Aromática 100g', required: true, fullWidth: true },
-            { name: 'categoria', label: 'Categoria', type: 'select', defaultValue: 'Produto', options: [
-                { value: 'Produto', label: 'Produto' }, { value: 'Embalagem', label: 'Embalagem' },
-                { value: 'Brinde', label: 'Brinde' }, { value: 'Etiqueta', label: 'Etiqueta' }, { value: 'Outro', label: 'Outro' }
-            ]},
+            { name: 'nome', label: 'Nome do Produto / Insumo *', type: 'text', defaultValue: '', placeholder: 'Ex: Gel Beijável Morango 60g', required: true, fullWidth: true },
+            { name: 'categoria', label: 'Categoria', type: 'select', defaultValue: 'Géis & Lubrificantes', options: catOptions, allowCustomNew: true },
             { name: 'vendavel_avulso', label: 'Vender Avulso?', type: 'select', defaultValue: pvSim > 0 ? 'sim' : 'nao', options: [
                 { value: 'sim', label: 'Sim (Vender avulso com este preço)' },
                 { value: 'nao', label: 'Não (Apenas insumo de composição)' }
@@ -275,7 +276,7 @@ async function saveSimulatedAsInsumo() {
     const newItem = {
         id: generateId('item'),
         nome: formValues.nome,
-        categoria: formValues.categoria || 'Produto',
+        categoria: formValues.categoria || 'Géis & Lubrificantes',
         unidade: 'un',
         custo,
         estoque_atual: Math.max(0, Number(formValues.estoque_atual) || 0),

@@ -18,6 +18,7 @@ const DEFAULT_CONFIG = {
 
 var appState = {
     config: { ...DEFAULT_CONFIG },
+    categorias: [],
     itens: [],
     kits: [],
     vendas: [],
@@ -47,6 +48,8 @@ function normalizeCatalogItem(item) {
     if (!item || typeof item !== 'object') return item;
     return {
         ...item,
+        marca: String(item.marca || '').trim(),
+        foto_id: item.foto_id || null,
         vendavel_avulso: Boolean(item.vendavel_avulso),
         preco_venda: Math.max(0, Number(item.preco_venda || 0)),
         tipo_comissao: item.tipo_comissao === 'fixo' ? 'fixo' : 'percentual',
@@ -56,19 +59,21 @@ function normalizeCatalogItem(item) {
 
 const DEMO_DATA = {
     itens: [
-        { id: 'item_demo_1', nome: 'Sacola Kraft Personalizada M', categoria: 'Embalagem', unidade: 'un', custo: 1.80, estoque_atual: 45, estoque_minimo: 10, vendavel_avulso: false, preco_venda: 0, tipo_comissao: 'percentual', valor_comissao: 0 },
-        { id: 'item_demo_2', nome: 'Fita de Cetim Dourada 50cm', categoria: 'Embalagem', unidade: 'un', custo: 0.60, estoque_atual: 80, estoque_minimo: 20, vendavel_avulso: false, preco_venda: 0, tipo_comissao: 'percentual', valor_comissao: 0 },
-        { id: 'item_demo_3', nome: 'Tag com Cordão de Juta', categoria: 'Etiqueta', unidade: 'un', custo: 0.40, estoque_atual: 100, estoque_minimo: 30, vendavel_avulso: false, preco_venda: 0, tipo_comissao: 'percentual', valor_comissao: 0 },
-        { id: 'item_demo_4', nome: 'Vela Aromática Vanilla 100g', categoria: 'Produto', unidade: 'un', custo: 12.50, estoque_atual: 12, estoque_minimo: 5, vendavel_avulso: true, preco_venda: 38.00, tipo_comissao: 'percentual', valor_comissao: 5.0 },
-        { id: 'item_demo_5', nome: 'Sabonete Artesanal de Lavanda 90g', categoria: 'Produto', unidade: 'un', custo: 4.20, estoque_atual: 25, estoque_minimo: 10, vendavel_avulso: true, preco_venda: 16.00, tipo_comissao: 'percentual', valor_comissao: 5.0 },
-        { id: 'item_demo_6', nome: 'Hidratante Corporal 120ml', categoria: 'Produto', unidade: 'un', custo: 14.00, estoque_atual: 8, estoque_minimo: 5, vendavel_avulso: true, preco_venda: 42.00, tipo_comissao: 'percentual', valor_comissao: 5.0 },
-        { id: 'item_demo_7', nome: 'Mini Difusor de Ambiente 50ml', categoria: 'Produto', unidade: 'un', custo: 9.80, estoque_atual: 15, estoque_minimo: 5, vendavel_avulso: true, preco_venda: 32.00, tipo_comissao: 'percentual', valor_comissao: 5.0 },
-        { id: 'item_demo_8', nome: 'Mini Espátula de Madeira', categoria: 'Brinde', unidade: 'un', custo: 0.90, estoque_atual: 30, estoque_minimo: 10, vendavel_avulso: false, preco_venda: 0, tipo_comissao: 'percentual', valor_comissao: 0 }
+        { id: 'item_demo_1', nome: 'Sacola Discreta Preta M', categoria: 'Embalagem', marca: 'Embalagens Próprias', unidade: 'un', custo: 1.80, estoque_atual: 45, estoque_minimo: 10, vendavel_avulso: false, preco_venda: 0, tipo_comissao: 'percentual', valor_comissao: 0 },
+        { id: 'item_demo_2', nome: 'Fita de Cetim Preta 50cm', categoria: 'Embalagem', marca: 'Embalagens Próprias', unidade: 'un', custo: 0.60, estoque_atual: 80, estoque_minimo: 20, vendavel_avulso: false, preco_venda: 0, tipo_comissao: 'percentual', valor_comissao: 0 },
+        { id: 'item_demo_3', nome: 'Tag Discreta de Cuidados', categoria: 'Etiqueta', marca: 'Embalagens Próprias', unidade: 'un', custo: 0.40, estoque_atual: 100, estoque_minimo: 30, vendavel_avulso: false, preco_venda: 0, tipo_comissao: 'percentual', valor_comissao: 0 },
+        { id: 'item_demo_4', nome: 'Vela de Massagem Beijável Morango 100g', categoria: 'Cremes & Óleos', marca: 'INTT', unidade: 'un', custo: 12.50, estoque_atual: 12, estoque_minimo: 5, vendavel_avulso: true, preco_venda: 38.00, tipo_comissao: 'percentual', valor_comissao: 5.0 },
+        { id: 'item_demo_5', nome: 'Gel Lubrificante Beijável Morango 60g', categoria: 'Géis & Lubrificantes', marca: 'Hot Flowers', unidade: 'un', custo: 4.20, estoque_atual: 25, estoque_minimo: 10, vendavel_avulso: true, preco_venda: 16.00, tipo_comissao: 'percentual', valor_comissao: 5.0 },
+        { id: 'item_demo_6', nome: 'Vibrador Bullet Mini Soft', categoria: 'Vibradores', marca: 'Sexy Fantasy', unidade: 'un', custo: 14.00, estoque_atual: 8, estoque_minimo: 5, vendavel_avulso: true, preco_venda: 42.00, tipo_comissao: 'percentual', valor_comissao: 5.0 },
+        { id: 'item_demo_7', nome: 'Óleo Corporal Esquenta/Esfria 50ml', categoria: 'Cremes & Óleos', marca: 'La Pimienta', unidade: 'un', custo: 9.80, estoque_atual: 15, estoque_minimo: 5, vendavel_avulso: true, preco_venda: 32.00, tipo_comissao: 'percentual', valor_comissao: 5.0 },
+        { id: 'item_demo_8', nome: 'Cartão Manual de Cuidados (Brinde)', categoria: 'Brinde', marca: 'Gráfica Lótus', unidade: 'un', custo: 0.90, estoque_atual: 30, estoque_minimo: 10, vendavel_avulso: false, preco_venda: 0, tipo_comissao: 'percentual', valor_comissao: 0 },
+        { id: 'item_demo_9', nome: 'Prótese Realística Silicone 15cm', categoria: 'Próteses', marca: 'Sexy Fantasy', unidade: 'un', custo: 32.00, estoque_atual: 6, estoque_minimo: 3, vendavel_avulso: true, preco_venda: 89.90, tipo_comissao: 'percentual', valor_comissao: 5.0 }
     ],
     kits: [
         {
             id: 'kit_demo_1',
-            nome: 'Kit Banho & Aroma Relaxante',
+            nome: 'Kit Noite Romântica (Vela + Gel)',
+            categoria: 'Kits Temáticos',
             preco_venda: 58.00,
             tipo_comissao: 'percentual',
             valor_comissao: 5.0,
@@ -76,16 +81,17 @@ const DEMO_DATA = {
             custo_total_gravado: 20.50,
             estoque_pronto: 4,
             itens_snapshot: [
-                { item_id: 'item_demo_4', nome_snapshot: 'Vela Aromática Vanilla 100g', custo_unitario_snapshot: 12.50, quantidade: 1, unidade: 'un' },
-                { item_id: 'item_demo_5', nome_snapshot: 'Sabonete Artesanal de Lavanda 90g', custo_unitario_snapshot: 4.20, quantidade: 1, unidade: 'un' },
-                { item_id: 'item_demo_1', nome_snapshot: 'Sacola Kraft Personalizada M', custo_unitario_snapshot: 1.80, quantidade: 1, unidade: 'un' },
-                { item_id: 'item_demo_2', nome_snapshot: 'Fita de Cetim Dourada 50cm', custo_unitario_snapshot: 0.60, quantidade: 1, unidade: 'un' },
-                { item_id: 'item_demo_3', nome_snapshot: 'Tag com Cordão de Juta', custo_unitario_snapshot: 0.40, quantidade: 1, unidade: 'un' }
+                { item_id: 'item_demo_4', nome_snapshot: 'Vela de Massagem Beijável Morango 100g', custo_unitario_snapshot: 12.50, quantidade: 1, unidade: 'un' },
+                { item_id: 'item_demo_5', nome_snapshot: 'Gel Lubrificante Beijável Morango 60g', custo_unitario_snapshot: 4.20, quantidade: 1, unidade: 'un' },
+                { item_id: 'item_demo_1', nome_snapshot: 'Sacola Discreta Preta M', custo_unitario_snapshot: 1.80, quantidade: 1, unidade: 'un' },
+                { item_id: 'item_demo_2', nome_snapshot: 'Fita de Cetim Preta 50cm', custo_unitario_snapshot: 0.60, quantidade: 1, unidade: 'un' },
+                { item_id: 'item_demo_3', nome_snapshot: 'Tag Discreta de Cuidados', custo_unitario_snapshot: 0.40, quantidade: 1, unidade: 'un' }
             ]
         },
         {
             id: 'kit_demo_2',
-            nome: 'Kit Spa Day Premium Completo',
+            nome: 'Kit Prazer Premium (Bullet + Óleo + Gel)',
+            categoria: 'Kits Temáticos',
             preco_venda: 94.00,
             tipo_comissao: 'percentual',
             valor_comissao: 5.0,
@@ -93,18 +99,19 @@ const DEMO_DATA = {
             custo_total_gravado: 34.60,
             estoque_pronto: 0,
             itens_snapshot: [
-                { item_id: 'item_demo_6', nome_snapshot: 'Hidratante Corporal 120ml', custo_unitario_snapshot: 14.00, quantidade: 1, unidade: 'un' },
-                { item_id: 'item_demo_7', nome_snapshot: 'Mini Difusor de Ambiente 50ml', custo_unitario_snapshot: 9.80, quantidade: 1, unidade: 'un' },
-                { item_id: 'item_demo_5', nome_snapshot: 'Sabonete Artesanal de Lavanda 90g', custo_unitario_snapshot: 4.20, quantidade: 1, unidade: 'un' },
-                { item_id: 'item_demo_8', nome_snapshot: 'Mini Espátula de Madeira', custo_unitario_snapshot: 0.90, quantidade: 1, unidade: 'un' },
-                { item_id: 'item_demo_1', nome_snapshot: 'Sacola Kraft Personalizada M', custo_unitario_snapshot: 1.80, quantidade: 1, unidade: 'un' },
-                { item_id: 'item_demo_2', nome_snapshot: 'Fita de Cetim Dourada 50cm', custo_unitario_snapshot: 0.60, quantidade: 1, unidade: 'un' },
-                { item_id: 'item_demo_3', nome_snapshot: 'Tag com Cordão de Juta', custo_unitario_snapshot: 0.40, quantidade: 1, unidade: 'un' }
+                { item_id: 'item_demo_6', nome_snapshot: 'Vibrador Bullet Mini Soft', custo_unitario_snapshot: 14.00, quantidade: 1, unidade: 'un' },
+                { item_id: 'item_demo_7', nome_snapshot: 'Óleo Corporal Esquenta/Esfria 50ml', custo_unitario_snapshot: 9.80, quantidade: 1, unidade: 'un' },
+                { item_id: 'item_demo_5', nome_snapshot: 'Gel Lubrificante Beijável Morango 60g', custo_unitario_snapshot: 4.20, quantidade: 1, unidade: 'un' },
+                { item_id: 'item_demo_8', nome_snapshot: 'Cartão Manual de Cuidados (Brinde)', custo_unitario_snapshot: 0.90, quantidade: 1, unidade: 'un' },
+                { item_id: 'item_demo_1', nome_snapshot: 'Sacola Discreta Preta M', custo_unitario_snapshot: 1.80, quantidade: 1, unidade: 'un' },
+                { item_id: 'item_demo_2', nome_snapshot: 'Fita de Cetim Preta 50cm', custo_unitario_snapshot: 0.60, quantidade: 1, unidade: 'un' },
+                { item_id: 'item_demo_3', nome_snapshot: 'Tag Discreta de Cuidados', custo_unitario_snapshot: 0.40, quantidade: 1, unidade: 'un' }
             ]
         },
         {
             id: 'kit_demo_3',
-            nome: 'Lembrancinha Aromática Duo',
+            nome: 'Kit Duo Massagem & Gel',
+            categoria: 'Kits Temáticos',
             preco_venda: 32.00,
             tipo_comissao: 'fixo',
             valor_comissao: 1.50,
@@ -112,9 +119,9 @@ const DEMO_DATA = {
             custo_total_gravado: 14.90,
             estoque_pronto: 6,
             itens_snapshot: [
-                { item_id: 'item_demo_5', nome_snapshot: 'Sabonete Artesanal de Lavanda 90g', custo_unitario_snapshot: 4.20, quantidade: 1, unidade: 'un' },
-                { item_id: 'item_demo_7', nome_snapshot: 'Mini Difusor de Ambiente 50ml', custo_unitario_snapshot: 9.80, quantidade: 1, unidade: 'un' },
-                { item_id: 'item_demo_3', nome_snapshot: 'Tag com Cordão de Juta', custo_unitario_snapshot: 0.40, quantidade: 1, unidade: 'un' }
+                { item_id: 'item_demo_5', nome_snapshot: 'Gel Lubrificante Beijável Morango 60g', custo_unitario_snapshot: 4.20, quantidade: 1, unidade: 'un' },
+                { item_id: 'item_demo_7', nome_snapshot: 'Óleo Corporal Esquenta/Esfria 50ml', custo_unitario_snapshot: 9.80, quantidade: 1, unidade: 'un' },
+                { item_id: 'item_demo_3', nome_snapshot: 'Tag Discreta de Cuidados', custo_unitario_snapshot: 0.40, quantidade: 1, unidade: 'un' }
             ]
         }
     ],
@@ -122,11 +129,11 @@ const DEMO_DATA = {
         {
             id: 'compra_demo_1',
             data: new Date(Date.now() - 86400000 * 2).toISOString(),
-            fornecedor: 'Distribuidora Aromas & Essências',
+            fornecedor: 'INTT Distribuidora',
             valor_total: 195.00,
             itens: [
-                { item_id: 'item_demo_4', nome: 'Vela Aromática Vanilla 100g', quantidade: 10, custo_unitario: 12.50, subtotal: 125.00 },
-                { item_id: 'item_demo_6', nome: 'Hidratante Corporal 120ml', quantidade: 5, custo_unitario: 14.00, subtotal: 70.00 }
+                { item_id: 'item_demo_4', nome: 'Vela de Massagem Beijável Morango 100g', quantidade: 10, custo_unitario: 12.50, subtotal: 125.00 },
+                { item_id: 'item_demo_6', nome: 'Vibrador Bullet Mini Soft', quantidade: 5, custo_unitario: 14.00, subtotal: 70.00 }
             ]
         }
     ],
@@ -136,9 +143,9 @@ const DEMO_DATA = {
             data: new Date(Date.now() - 86400000 * 1).toISOString(),
             tipo: 'venda_kit',
             motivo: 'Venda Direta',
-            descricao: 'Venda de 2x Kit Banho & Aroma Relaxante',
+            descricao: 'Venda de 2x Kit Noite Romântica (Vela + Gel)',
             itens: [
-                { item_id: 'kit_demo_1', nome: 'Kit Banho & Aroma Relaxante', quantidade: 2, custo_unitario: 21.50, tipo: 'kit' }
+                { item_id: 'kit_demo_1', nome: 'Kit Noite Romântica (Vela + Gel)', quantidade: 2, custo_unitario: 21.50, tipo: 'kit' }
             ],
             estornado: false
         }
@@ -162,11 +169,11 @@ const DEMO_DATA = {
             lucro_liquido: 57.24,
             margem_real: 59.63,
             itens: [
-                { tipo: 'kit', ref_id: 'kit_demo_1', nome: 'Kit Banho & Aroma Relaxante', unidade: 'un', quantidade: 1, preco_unitario: 58.00, custo_unitario: 20.50, subtotal_venda: 58.00, subtotal_cmv: 20.50, origem_estoque: { prateleira_usada: 1, insumos_baixados: [] } },
-                { tipo: 'avulso', ref_id: 'item_demo_4', nome: 'Vela Aromática Vanilla 100g', unidade: 'un', quantidade: 1, preco_unitario: 38.00, custo_unitario: 12.50, subtotal_venda: 38.00, subtotal_cmv: 12.50, origem_estoque: { prateleira_usada: 0, insumos_baixados: [{ item_id: 'item_demo_4', quantidade: 1 }] } }
+                { tipo: 'kit', ref_id: 'kit_demo_1', nome: 'Kit Noite Romântica (Vela + Gel)', unidade: 'un', quantidade: 1, preco_unitario: 58.00, custo_unitario: 20.50, subtotal_venda: 58.00, subtotal_cmv: 20.50, origem_estoque: { prateleira_usada: 1, insumos_baixados: [] } },
+                { tipo: 'avulso', ref_id: 'item_demo_4', nome: 'Vela de Massagem Beijável Morango 100g', unidade: 'un', quantidade: 1, preco_unitario: 38.00, custo_unitario: 12.50, subtotal_venda: 38.00, subtotal_cmv: 12.50, origem_estoque: { prateleira_usada: 0, insumos_baixados: [{ item_id: 'item_demo_4', quantidade: 1 }] } }
             ],
             pagamento: { status: 'pago', metodo: 'Pix', data_criacao: new Date(Date.now() - 86400000 * 1).toISOString(), data_pagamento: new Date(Date.now() - 86400000 * 1).toISOString() },
-            observacoes: 'Embalagem para presente',
+            observacoes: 'Embalagem discreta para presente',
             estornado: false
         },
         {
@@ -187,7 +194,7 @@ const DEMO_DATA = {
             lucro_liquido: 23.80,
             margem_real: 56.67,
             itens: [
-                { tipo: 'avulso', ref_id: 'item_demo_6', nome: 'Hidratante Corporal 120ml', unidade: 'un', quantidade: 1, preco_unitario: 42.00, custo_unitario: 14.00, subtotal_venda: 42.00, subtotal_cmv: 14.00, origem_estoque: { prateleira_usada: 0, insumos_baixados: [{ item_id: 'item_demo_6', quantidade: 1 }] } }
+                { tipo: 'avulso', ref_id: 'item_demo_6', nome: 'Vibrador Bullet Mini Soft', unidade: 'un', quantidade: 1, preco_unitario: 42.00, custo_unitario: 14.00, subtotal_venda: 42.00, subtotal_cmv: 14.00, origem_estoque: { prateleira_usada: 0, insumos_baixados: [{ item_id: 'item_demo_6', quantidade: 1 }] } }
             ],
             pagamento: { status: 'pendente', metodo: 'Cartão Crédito', data_criacao: new Date(Date.now() - 3600000 * 4).toISOString(), data_pagamento: null },
             observacoes: 'Aguardando confirmação do link',
@@ -211,17 +218,17 @@ const DEMO_DATA = {
             lucro_liquido: 15.18,
             margem_real: 47.44,
             itens: [
-                { tipo: 'kit', ref_id: 'kit_demo_3', nome: 'Lembrancinha Aromática Duo', unidade: 'un', quantidade: 1, preco_unitario: 32.00, custo_unitario: 14.90, subtotal_venda: 32.00, subtotal_cmv: 14.90, origem_estoque: { prateleira_usada: 1, insumos_baixados: [] } }
+                { tipo: 'kit', ref_id: 'kit_demo_3', nome: 'Kit Duo Massagem & Gel', unidade: 'un', quantidade: 1, preco_unitario: 32.00, custo_unitario: 14.90, subtotal_venda: 32.00, subtotal_cmv: 14.90, origem_estoque: { prateleira_usada: 1, insumos_baixados: [] } }
             ],
             pagamento: { status: 'pago', metodo: 'Dinheiro', data_criacao: new Date(Date.now() - 86400000 * 45).toISOString(), data_pagamento: new Date(Date.now() - 86400000 * 45).toISOString() },
-            observacoes: 'Feira local',
+            observacoes: 'Entrega discreta',
             estornado: false
         }
     ],
     clientes: [
-        { id: 'cli_demo_1', nome: 'Mariana Souza', telefone: '(11) 99123-4567', instagram: '@mari.souza', cidade: 'São Paulo', origem: 'Instagram', tags: ['VIP', 'Recorrente'], notas: 'Adora aromas de baunilha e embalagem para presente', data_cadastro: new Date(Date.now() - 86400000 * 20).toISOString() },
-        { id: 'cli_demo_2', nome: 'Camila Ferreira', telefone: '(11) 98765-4321', instagram: '@camila.f', cidade: 'Campinas', origem: 'WhatsApp', tags: ['Hidratantes'], notas: '', data_cadastro: new Date(Date.now() - 86400000 * 10).toISOString() },
-        { id: 'cli_demo_3', nome: 'Beatriz Lima', telefone: '(21) 99888-7766', instagram: '@bialima', cidade: 'Rio de Janeiro', origem: 'Loja / Feira', tags: ['Lembrancinhas'], notas: 'Comprou lembrancinhas em evento', data_cadastro: new Date(Date.now() - 86400000 * 50).toISOString() }
+        { id: 'cli_demo_1', nome: 'Mariana Souza', telefone: '(11) 99123-4567', instagram: '@mari.souza', cidade: 'São Paulo', origem: 'Instagram', tags: ['VIP', 'Recorrente'], notas: 'Gosta de cosméticos beijáveis e embalagem discreta', data_cadastro: new Date(Date.now() - 86400000 * 20).toISOString() },
+        { id: 'cli_demo_2', nome: 'Camila Ferreira', telefone: '(11) 98765-4321', instagram: '@camila.f', cidade: 'Campinas', origem: 'WhatsApp', tags: ['Vibradores'], notas: '', data_cadastro: new Date(Date.now() - 86400000 * 10).toISOString() },
+        { id: 'cli_demo_3', nome: 'Beatriz Lima', telefone: '(21) 99888-7766', instagram: '@bialima', cidade: 'Rio de Janeiro', origem: 'Loja / Feira', tags: ['Kits Temáticos'], notas: 'Comprou kit de massagem para casal', data_cadastro: new Date(Date.now() - 86400000 * 50).toISOString() }
     ]
 };
 
@@ -242,8 +249,9 @@ function loadState() {
                     ideal: Number(parsed?.config?.faixas_margem?.ideal ?? DEFAULT_CONFIG.faixas_margem.ideal)
                 }
             };
+            appState.categorias = Array.isArray(parsed?.categorias) ? parsed.categorias : [];
             appState.itens = Array.isArray(parsed?.itens) ? parsed.itens.map(normalizeCatalogItem) : [];
-            appState.kits = Array.isArray(parsed?.kits) ? parsed.kits.map(k => ({ ...k, estoque_pronto: Number(k.estoque_pronto || 0) })) : [];
+            appState.kits = Array.isArray(parsed?.kits) ? parsed.kits.map(k => ({ ...k, estoque_pronto: Number(k.estoque_pronto || 0), foto_id: k.foto_id || null })) : [];
             appState.vendas = Array.isArray(parsed?.vendas) ? parsed.vendas : [];
             const normCli = typeof normalizeClientRecord === 'function' ? normalizeClientRecord : (c => c);
             appState.clientes = Array.isArray(parsed?.clientes) ? parsed.clientes.map(normCli) : [];
@@ -269,6 +277,9 @@ function loadState() {
         loadDemoData(false);
     }
 
+    if (typeof ensureCategoriesInitialized === 'function') {
+        ensureCategoriesInitialized();
+    }
     if (typeof initLotusTheme === 'function') {
         initLotusTheme();
     }
@@ -297,12 +308,15 @@ function saveState(updateUI = true) {
  * Carrega a base com dados de demonstração
  */
 function loadDemoData(notify = true) {
+    appState.categorias = [];
+    if (typeof pendingStockAdjustments !== 'undefined') pendingStockAdjustments = {};
     appState.itens = JSON.parse(JSON.stringify(DEMO_DATA.itens)).map(normalizeCatalogItem);
     appState.kits = JSON.parse(JSON.stringify(DEMO_DATA.kits));
     appState.vendas = JSON.parse(JSON.stringify(DEMO_DATA.vendas || []));
     appState.clientes = JSON.parse(JSON.stringify(DEMO_DATA.clientes || []));
     appState.historico_compras = JSON.parse(JSON.stringify(DEMO_DATA.historico_compras || []));
     appState.historico_baixas = JSON.parse(JSON.stringify(DEMO_DATA.historico_baixas || []));
+    if (typeof ensureCategoriesInitialized === 'function') ensureCategoriesInitialized();
     saveState(true);
     if (typeof refreshAllViews === 'function') {
         refreshAllViews();
@@ -399,6 +413,9 @@ function getSemaphoreBadgeHTML(margem) {
  * Retorna tag estilizada para a categoria de insumo (blindada contra quebra)
  */
 function getCategoryBadge(cat) {
+    if (typeof renderDynamicCategoryBadge === 'function') {
+        return renderDynamicCategoryBadge(cat);
+    }
     const styles = {
         Produto: 'bg-pink-500/10 text-pink-500 dark:text-pink-400 border-pink-500/25',
         Embalagem: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25',

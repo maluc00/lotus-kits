@@ -23,8 +23,32 @@ function normalizeClientRecord(c) {
         origem: CLIENT_ORIGINS.includes(c.origem) ? c.origem : (c.origem || 'Instagram'),
         tags: parseClientTags(c.tags),
         notas: String(c.notas || '').trim(),
-        data_cadastro: c.data_cadastro || new Date().toISOString()
+        data_cadastro: c.data_cadastro || new Date().toISOString(),
+        ultimo_contato: c.ultimo_contato || null,
+        ultimo_canal_contato: c.ultimo_canal_contato || null
     };
+}
+
+function recordClientContact(clientId, canal = 'WhatsApp') {
+    const client = (appState.clientes || []).find(c => c && c.id === clientId);
+    if (!client) return null;
+    client.ultimo_contato = new Date().toISOString();
+    client.ultimo_canal_contato = String(canal || 'WhatsApp');
+    saveState(false);
+    return client;
+}
+
+function buildClientInstagramUrl(client) {
+    const raw = String(client?.instagram || '').trim();
+    if (!raw) return null;
+    const handle = raw
+        .replace(/^https?:\/\/(www\.)?instagram\.com\//i, '')
+        .split(/[?#]/)[0]
+        .replace(/^@+/, '')
+        .replace(/\/+$/, '')
+        .replace(/\s+/g, '');
+    if (!handle || !/^[a-zA-Z0-9._]+$/.test(handle)) return null;
+    return `https://instagram.com/${handle}`;
 }
 
 function saveClientRecord(payload = {}, editId = null) {
@@ -101,10 +125,56 @@ function getClientSales(clientId, vendasList = null) {
         .sort((a, b) => new Date(b.data_criacao) - new Date(a.data_criacao));
 }
 
+function _isClientCatOperational(catName) {
+    if (typeof isOperationalCategory === 'function') return isOperationalCategory(catName);
+    return ['Embalagem', 'Brinde', 'Etiqueta', 'Outro'].includes(catName);
+}
+
+function _resolveClientFavoriteCategory(sales) {
+    const counts = new Map();
+    const addQty = (catName, qty) => {
+        if (!catName || _isClientCatOperational(catName) || qty <= 0) return;
+        const meta = typeof getCategoryMeta === 'function' ? getCategoryMeta(catName) : { nome: catName, cor: '#64748b' };
+        const key = meta.nome || catName;
+        const cur = counts.get(key) || { nome: key, cor: meta.cor || '#64748b', quantidade: 0 };
+        cur.quantidade += qty;
+        counts.set(key, cur);
+    };
+
+    (sales || []).forEach(v => {
+        (v.itens || []).forEach(it => {
+            const orderQty = Math.max(0, Number(it.quantidade || 0));
+            if (orderQty <= 0) return;
+            if ((it.tipo || 'kit') !== 'kit') {
+                const ref = (appState.itens || []).find(i => i.id === it.ref_id) || (appState.itens || []).find(i => i.nome === it.nome);
+                if (ref?.categoria) addQty(ref.categoria, orderQty);
+                return;
+            }
+            const kit = (appState.kits || []).find(k => k.id === it.ref_id);
+            const snaps = Array.isArray(kit?.itens_snapshot) ? kit.itens_snapshot : [];
+            let foundComm = false;
+            snaps.forEach(snap => {
+                const ref = (appState.itens || []).find(i => i.id === snap?.item_id) || (appState.itens || []).find(i => i.nome === snap?.nome_snapshot);
+                if (ref?.categoria && !_isClientCatOperational(ref.categoria)) {
+                    addQty(ref.categoria, (Number(snap.quantidade) || 1) * orderQty);
+                    foundComm = true;
+                }
+            });
+            if (!foundComm && kit?.categoria && !_isClientCatOperational(kit.categoria)) {
+                addQty(kit.categoria, orderQty);
+            }
+        });
+    });
+
+    const top = Array.from(counts.values()).sort((a, b) => b.quantidade - a.quantidade)[0] || null;
+    return top ? { ...top, quantidade: Number(top.quantidade.toFixed(2)) } : null;
+}
+
 function computeClientMetrics(clientId, vendasList = null) {
+    const client = (appState.clientes || []).find(c => c && c.id === clientId) || null;
     const sales = getClientSales(clientId, vendasList);
     const pedidosCount = sales.length;
-    let ltvFaturamento = 0, ltvLucro = 0, totalPago = 0, totalPendente = 0;
+    let ltvFaturamento = 0, ltvLucro = 0, totalPago = 0, totalPendente = 0, itensTotalComprados = 0;
     const metCount = {};
     const itemMap = new Map();
 
@@ -121,9 +191,11 @@ function computeClientMetrics(clientId, vendasList = null) {
         metCount[metodo] = (metCount[metodo] || 0) + 1;
 
         (v.itens || []).forEach(it => {
+            const q = Number(it.quantidade || 0);
+            itensTotalComprados += q;
             const key = `${it.tipo || 'kit'}:${it.ref_id || it.nome}`;
             const cur = itemMap.get(key) || { tipo: it.tipo || 'kit', ref_id: it.ref_id || '', nome: it.nome || 'Item', quantidade: 0, total: 0 };
-            cur.quantidade += Number(it.quantidade || 0);
+            cur.quantidade += q;
             cur.total += Number(it.subtotal_venda || 0);
             itemMap.set(key, cur);
         });
@@ -143,6 +215,21 @@ function computeClientMetrics(clientId, vendasList = null) {
 
     const limiteReativacao = Math.max(30, Math.round((intervaloMedioDias || 30) * 1.5));
     const precisaReativar = pedidosCount > 0 && diasSemComprar !== null && diasSemComprar >= limiteReativacao;
+    const margemMediaReal = ltvFaturamento > 0 ? Number(((ltvLucro / ltvFaturamento) * 100).toFixed(1)) : 0;
+    const proximaCompraEstimadaDias = (intervaloMedioDias !== null && diasSemComprar !== null)
+        ? (intervaloMedioDias - diasSemComprar)
+        : null;
+
+    let saudeStatus = 'ativo';
+    if (pedidosCount === 0) saudeStatus = 'sem_compras';
+    else if (precisaReativar) saudeStatus = 'reativar';
+    else if (totalPendente > 0 || (diasSemComprar !== null && diasSemComprar >= Math.round(limiteReativacao * 0.7))) saudeStatus = 'atencao';
+
+    const ultimoContato = client?.ultimo_contato || null;
+    const ultimoCanalContato = client?.ultimo_canal_contato || null;
+    const diasDesdeContato = ultimoContato
+        ? Math.max(0, Math.floor((Date.now() - new Date(ultimoContato).getTime()) / 86400000))
+        : null;
 
     const metodoPreferido = Object.entries(metCount).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
     const topItens = Array.from(itemMap.values())
@@ -155,10 +242,18 @@ function computeClientMetrics(clientId, vendasList = null) {
         totalPago: Number(totalPago.toFixed(2)),
         totalPendente: Number(totalPendente.toFixed(2)),
         ticketMedio: pedidosCount > 0 ? Number((ltvFaturamento / pedidosCount).toFixed(2)) : 0,
+        margemMediaReal,
+        itensTotalComprados: Number(itensTotalComprados.toFixed(2)),
+        categoriaFavorita: _resolveClientFavoriteCategory(sales),
         ultimaCompra,
         diasSemComprar,
         intervaloMedioDias,
+        proximaCompraEstimadaDias,
         precisaReativar,
+        saudeStatus,
+        ultimoContato,
+        ultimoCanalContato,
+        diasDesdeContato,
         metodoPreferido,
         topItens
     };
@@ -244,6 +339,56 @@ function computeProductsABC(criterio = 'faturamento', vendasList = null) {
         lucro: Number(p.lucro.toFixed(2))
     }));
     return computeABCClassification(list, criterio === 'lucro' ? 'lucro' : 'faturamento');
+}
+
+function buildClientMessageTemplates(client, metrics = null) {
+    if (!client) return [];
+    const firstName = String(client.nome || '').trim().split(/\s+/)[0] || 'cliente';
+    const m = metrics || computeClientMetrics(client.id);
+    const sales = getClientSales(client.id);
+    const pendingSale = sales.find(v => (v.pagamento?.status || 'pago') !== 'pago');
+    const lastSale = sales[0] || null;
+    const favItem = m.topItens[0]?.nome || '';
+    const favCat = m.categoriaFavorita?.nome || '';
+    const fmt = typeof formatCurrency === 'function' ? formatCurrency : (v => `R$ ${Number(v || 0).toFixed(2).replace('.', ',')}`);
+    const pendingItemsTxt = pendingSale ? (pendingSale.itens || []).map(i => i.nome).slice(0, 2).join(', ') : '';
+    const pendingDt = pendingSale ? new Date(pendingSale.data_criacao).toLocaleDateString('pt-BR') : '';
+    const lastItemsTxt = lastSale ? (lastSale.itens || []).map(i => i.nome).slice(0, 2).join(' + ') : '';
+
+    return [
+        {
+            key: 'cobranca',
+            label: 'Cobrança',
+            icon: 'wallet',
+            texto: m.totalPendente > 0
+                ? `Olá ${firstName}! Tudo bem? Passando com carinho só para confirmar o pagamento em aberto de ${fmt(m.totalPendente)} referente ao pedido de ${pendingDt}${pendingItemsTxt ? ` (${pendingItemsTxt})` : ''}. Se precisar do Pix ou link novamente, é só me avisar por aqui!`
+                : `Olá ${firstName}! Tudo bem? Passando para agradecer pela pontualidade e lembrar que estou à disposição na Lótus sempre que precisar.`
+        },
+        {
+            key: 'reativacao',
+            label: 'Reativação',
+            icon: 'sparkles',
+            texto: favItem
+                ? `Olá ${firstName}! Faz um tempinho que não nos falamos por aqui! Chegaram reposições fresquinhas na Lótus e lembrei logo de você por causa do ${favItem}. Quer que eu te mande as opções discretas desta semana?`
+                : `Olá ${firstName}! Faz um tempinho que não nos falamos! Temos reposições e kits especiais na Lótus${favCat ? ` na linha ${favCat}` : ''} esta semana. Quer dar uma olhadinha?`
+        },
+        {
+            key: 'posvenda',
+            label: 'Pós-venda',
+            icon: 'heart-handshake',
+            texto: lastItemsTxt
+                ? `Oi ${firstName}! Tudo certo por aí? Queria saber o que você achou de ${lastItemsTxt} da sua última compra com a gente! Se quiser dicas de combinação ou cuidados, conta comigo.`
+                : `Oi ${firstName}! Tudo bem? Passando para saber como foi sua experiência com a Lótus e se posso te ajudar com alguma dica ou indicação.`
+        },
+        {
+            key: 'novidade',
+            label: 'Novidade VIP',
+            icon: 'gift',
+            texto: favCat
+                ? `Oi ${firstName}! Como você curte nossa linha de ${favCat}, separei em primeira mão algumas novidades e condições especiais que acabaram de chegar na Lótus. Quer ver as fotos?`
+                : `Oi ${firstName}! Acabaram de chegar novidades incríveis e kits temáticos exclusivos na Lótus com entrega super discreta. Quer receber o catálogo atualizado?`
+        }
+    ];
 }
 
 function buildClientWhatsAppUrl(client, customMsg = null) {

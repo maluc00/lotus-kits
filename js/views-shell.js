@@ -64,6 +64,7 @@ function getDashboardData(period = dashboardPeriod) {
     return {
         period,
         hasSales: activeSales.length > 0,
+        vendasPeriodo,
         clientsCount: Array.isArray(appState.clientes) ? appState.clientes.length : 0,
         salesStats,
         paymentMix,
@@ -212,7 +213,8 @@ function renderDashboardShell() {
                 </div>
                 ${hasOpsPendencies ? radarCardHtml : ''}
            </div>`
-        : `<div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+        : `${typeof renderDashboardAnalyticsSection === 'function' ? renderDashboardAnalyticsSection(d.vendasPeriodo) : ''}
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
                 ${radarCardHtml}
                 <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
                     <h3 class="font-bold text-sm flex items-center gap-2"><i data-lucide="credit-card" class="w-4 h-4 text-lotus-accent"></i> Mix por Método de Pagamento</h3>

@@ -10,8 +10,9 @@ window.addEventListener('DOMContentLoaded', () => {
         initLotusTheme();
     }
 
-    // 2. Carrega dados e configurações do LocalStorage
+    // 2. Carrega dados e configurações do LocalStorage e fotos offline (IndexedDB)
     loadState();
+    if (typeof initMediaStore === 'function') initMediaStore();
 
     // 3. Atualiza indicadores visuais da barra lateral e contadores
     refreshGlobalIndicators();

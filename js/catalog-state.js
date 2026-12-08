@@ -33,8 +33,9 @@ function getFilteredAndSortedItens() {
         if (term) {
             const matchNome = normalizeSearch(item.nome).includes(term);
             const matchCat = normalizeSearch(item.categoria).includes(term);
+            const matchMarca = normalizeSearch(item.marca || '').includes(term);
             const matchUn = normalizeSearch(item.unidade).includes(term);
-            if (!matchNome && !matchCat && !matchUn) return false;
+            if (!matchNome && !matchCat && !matchMarca && !matchUn) return false;
         }
 
         if (cat === 'ESTOQUE_BAIXO') {
@@ -158,31 +159,122 @@ function setCatalogPage(page) {
     if (typeof renderItensList === 'function') renderItensList();
 }
 
-/**
- * Ajuste rápido de estoque (- / +) direto na linha da tabela
- */
+var pendingStockAdjustments = {};
+
+function getPendingStockDelta(id) {
+    return Number(pendingStockAdjustments[id] || 0);
+}
+
+function clearPendingStockForItem(id) {
+    if (id && Object.prototype.hasOwnProperty.call(pendingStockAdjustments, id)) delete pendingStockAdjustments[id];
+}
+
+function getPendingStockChangesList() {
+    const list = [];
+    Object.keys(pendingStockAdjustments).forEach(id => {
+        const item = (appState.itens || []).find(i => i.id === id);
+        if (!item) { delete pendingStockAdjustments[id]; return; }
+        const atual = Math.max(0, Number(item.estoque_atual) || 0);
+        const rawDelta = Number(pendingStockAdjustments[id]) || 0;
+        const novo = Math.max(0, Number((atual + rawDelta).toFixed(2)));
+        const delta = Number((novo - atual).toFixed(2));
+        if (Math.abs(delta) < 0.001) { delete pendingStockAdjustments[id]; return; }
+        list.push({ id: item.id, nome: item.nome, unidade: item.unidade || 'un', atual, novo, delta });
+    });
+    return list;
+}
+
+function hasPendingStockAdjustments() {
+    return getPendingStockChangesList().length > 0;
+}
+
 function quickStepItemStock(id, delta) {
     if (typeof triggerHaptic === 'function') triggerHaptic(12);
     const item = appState.itens.find(i => i.id === id);
     if (!item) return;
-    const current = Number(item.estoque_atual) || 0;
-    item.estoque_atual = Math.max(0, Number((current + delta).toFixed(2)));
-    saveState(true);
+    const base = Math.max(0, Number(item.estoque_atual) || 0);
+    const currentDraft = getPendingStockDelta(id);
+    const nextProposed = Math.max(0, Number((base + currentDraft + delta).toFixed(2)));
+    const effectiveDelta = Number((nextProposed - base).toFixed(2));
+    if (Math.abs(effectiveDelta) < 0.001) delete pendingStockAdjustments[id];
+    else pendingStockAdjustments[id] = effectiveDelta;
     if (typeof renderItensList === 'function') renderItensList();
-    if (typeof renderKitsCards === 'function') renderKitsCards();
 }
 
-/**
- * Duplica rapidamente um insumo no catálogo
- */
+function discardPendingStockAdjustments(silent = false) {
+    pendingStockAdjustments = {};
+    if (typeof renderItensList === 'function') renderItensList();
+    if (!silent) showToast('Ajustes de estoque pendentes descartados.', 'info');
+}
+
+function applyPendingStockAdjustments() {
+    const changes = getPendingStockChangesList();
+    let count = 0;
+    changes.forEach(ch => {
+        const item = (appState.itens || []).find(i => i.id === ch.id);
+        if (item) { item.estoque_atual = ch.novo; count++; }
+    });
+    pendingStockAdjustments = {};
+    if (count > 0) {
+        saveState(true);
+        if (typeof renderItensList === 'function') renderItensList();
+        if (typeof renderKitsCards === 'function') renderKitsCards();
+    }
+    return count;
+}
+
+function executeConfirmPendingStockAdjustments() {
+    const count = applyPendingStockAdjustments();
+    if (typeof closePromptModal === 'function') closePromptModal(true);
+    if (count > 0) showToast(`${count} ajuste(s) de estoque confirmado(s) e salvo(s)!`);
+}
+
+function executeDiscardPendingStockAdjustments() {
+    discardPendingStockAdjustments(false);
+    if (typeof closePromptModal === 'function') closePromptModal(false);
+}
+
+function confirmPendingStockAdjustmentsModal() {
+    const changes = getPendingStockChangesList();
+    if (changes.length === 0) return false;
+    const backdrop = document.getElementById('prompt-modal-backdrop');
+    const container = document.getElementById('prompt-modal-content');
+    if (!backdrop || !container) return false;
+
+    const rowsHtml = changes.map(ch => {
+        const sign = ch.delta > 0 ? '+' : '';
+        const cls = ch.delta > 0 ? 'text-emerald-500' : 'text-rose-500';
+        return `<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
+            <span class="font-semibold truncate">${escapeHtml(ch.nome)}</span>
+            <span class="shrink-0 whitespace-nowrap">${formatQty(ch.atual, ch.unidade)} &rarr; <strong>${formatQty(ch.novo, ch.unidade)} ${escapeHtml(ch.unidade)}</strong> <span class="font-bold ${cls}">(${sign}${formatQty(ch.delta, ch.unidade)})</span></span>
+        </div>`;
+    }).join('');
+
+    container.classList.remove('max-w-md', 'max-w-xl', 'max-w-2xl');
+    container.classList.add('max-w-lg');
+    container.innerHTML = `
+        <div class="space-y-4">
+            <div>
+                <h4 class="font-bold text-base">Deseja alterar esses dados?</h4>
+                <p class="text-xs text-slate-400 mt-0.5">Revise os ${changes.length} item(ns) ajustado(s) antes de gravar definitivamente no estoque.</p>
+            </div>
+            <div class="max-h-64 overflow-y-auto space-y-2 pr-1">${rowsHtml}</div>
+            <div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <button type="button" onclick="closePromptModal(null)" class="lotus-btn-ghost">Continuar Editando</button>
+                <button type="button" onclick="executeDiscardPendingStockAdjustments()" class="lotus-btn-secondary text-rose-500">Descartar Tudo</button>
+                <button type="button" onclick="executeConfirmPendingStockAdjustments()" class="lotus-btn-primary">Confirmar Alterações</button>
+            </div>
+        </div>`;
+    backdrop.classList.remove('hidden');
+    backdrop.classList.add('flex');
+    if (window.lucide) window.lucide.createIcons();
+    return true;
+}
+
 function duplicateCatalogItem(id) {
     const orig = appState.itens.find(i => i.id === id);
     if (!orig) return;
-    const copy = {
-        ...JSON.parse(JSON.stringify(orig)),
-        id: generateId('item'),
-        nome: `${orig.nome} (Variação)`
-    };
+    const copy = { ...JSON.parse(JSON.stringify(orig)), id: generateId('item'), nome: `${orig.nome} (Variação)`, foto_id: null };
     appState.itens.unshift(copy);
     saveState(true);
     if (typeof renderItensList === 'function') renderItensList();
@@ -190,48 +282,19 @@ function duplicateCatalogItem(id) {
     showToast(`Insumo "${orig.nome}" duplicado!`, 'info');
 }
 
-/**
- * Exporta o Catálogo de Insumos para planilha CSV (UTF-8 com BOM)
- */
 function exportItensCSV() {
-    if (appState.itens.length === 0) {
-        showToast('Nenhum insumo cadastrado para exportar.', 'error');
-        return;
-    }
+    if (appState.itens.length === 0) { showToast('Nenhum insumo cadastrado para exportar.', 'error'); return; }
     const headers = ['ID', 'Nome', 'Categoria', 'Unidade', 'Custo Unitário (R$)', 'Vendável Avulso', 'Preço Venda (R$)', 'Estoque Atual', 'Estoque Mínimo', 'Valor Total Estoque (R$)', 'Uso em Kits'];
-    const rows = appState.itens.map(i => {
-        const usage = getItemUsageCount(i.id);
-        const totalEst = (Number(i.custo || 0) * Number(i.estoque_atual || 0)).toFixed(2).replace('.', ',');
-        const custoFmt = Number(i.custo || 0).toFixed(2).replace('.', ',');
-        const pvFmt = Number(i.preco_venda || 0).toFixed(2).replace('.', ',');
-        return [
-            `"${i.id}"`,
-            `"${(i.nome || '').replace(/"/g, '""')}"`,
-            `"${i.categoria || 'Outro'}"`,
-            `"${i.unidade || 'un'}"`,
-            custoFmt,
-            i.vendavel_avulso ? 'Sim' : 'Não',
-            pvFmt,
-            Number(i.estoque_atual || 0),
-            Number(i.estoque_minimo || 5),
-            totalEst,
-            usage
-        ].join(';');
-    });
+    const rows = appState.itens.map(i => [
+        `"${i.id}"`, `"${(i.nome || '').replace(/"/g, '""')}"`, `"${i.categoria || 'Outro'}"`, `"${i.unidade || 'un'}"`,
+        Number(i.custo || 0).toFixed(2).replace('.', ','), i.vendavel_avulso ? 'Sim' : 'Não', Number(i.preco_venda || 0).toFixed(2).replace('.', ','),
+        Number(i.estoque_atual || 0), Number(i.estoque_minimo || 5),
+        (Number(i.custo || 0) * Number(i.estoque_atual || 0)).toFixed(2).replace('.', ','), getItemUsageCount(i.id)
+    ].join(';'));
     const csvContent = '\uFEFF' + headers.join(';') + '\n' + rows.join('\n');
     const filename = `lotus_insumos_${new Date().toISOString().slice(0, 10)}.csv`;
     if (typeof saveOrShareTextFile === 'function') {
         saveOrShareTextFile({ filename, content: csvContent, mimeType: 'text/csv;charset=utf-8;', title: 'Catálogo de Insumos Lótus' });
-    } else {
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.setAttribute('download', filename);
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        URL.revokeObjectURL(url);
     }
     showToast('Planilha de insumos exportada (.CSV)!', 'success');
 }
@@ -327,7 +390,7 @@ function openShoppingListModal() {
                 </div>
             </div>`).join('');
 
-    container.classList.remove('max-w-md', 'max-w-2xl');
+    container.classList.remove('max-w-md', 'max-w-lg', 'max-w-2xl');
     container.classList.add('max-w-xl');
     container.innerHTML = `
         <div class="space-y-4">
@@ -340,10 +403,10 @@ function openShoppingListModal() {
             </div>
             <div class="max-h-72 overflow-y-auto space-y-2 pr-1">${listHtml}</div>
             <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <button type="button" onclick="closePromptModal(null)" class="btn-press px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold">Fechar</button>
+                <button type="button" onclick="closePromptModal(null)" class="lotus-btn-secondary">Fechar</button>
                 ${items.length > 0 ? `
-                    <button type="button" onclick="dispatchShoppingListWhatsApp()" class="btn-press px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i> WhatsApp</button>
-                    <button type="button" onclick="openNovaCompraFromShoppingList()" class="btn-press px-4 py-2 rounded-xl bg-lotus-accent text-white text-xs font-bold flex items-center gap-1.5"><i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i> Lançar Compra</button>
+                    <button type="button" onclick="dispatchShoppingListWhatsApp()" class="lotus-btn-secondary text-emerald-500"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i> WhatsApp</button>
+                    <button type="button" onclick="openNovaCompraFromShoppingList()" class="lotus-btn-primary"><i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i> Lançar Compra</button>
                 ` : ''}
             </div>
         </div>`;

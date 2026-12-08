@@ -7,6 +7,7 @@
 
 var draftVendaItens = []; // [{ tipo: 'kit'|'avulso', ref_id, nome, unidade, quantidade, preco_unitario }]
 var draftVendaComissaoType = 'percentual';
+var draftVendaDescontoType = 'fixo'; // 'fixo' | 'percentual'
 
 function buildSaleModalShell() {
     const bd = document.getElementById('sale-modal-backdrop');
@@ -47,8 +48,13 @@ function buildSaleModalShell() {
                         <div class="flex flex-wrap gap-1">${COMMISSION_PRESETS.map(p => `<button type="button" onclick="applyVendaCanalPreset('${escapeHtml(p.label)}', '${p.tipo}', ${p.valor})" class="btn-press px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold">${escapeHtml(p.label)}</button>`).join('')}</div>
                         <div class="grid grid-cols-2 gap-2">
                             <div><div class="flex justify-between mb-1"><label class="text-slate-400">Comissão (<span id="venda-com-unit">%</span>)</label><button type="button" onclick="toggleVendaComissaoType()" class="text-[10px] font-bold text-lotus-accent">Alternar %/R$</button></div><input type="number" id="venda-comissao-val" value="0" min="0" step="0.1" oninput="updateVendaPreview()" class="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 font-bold"></div>
-                            <div><label class="block text-slate-400 mb-1">Desconto (R$)</label><input type="number" id="venda-desconto" value="0" min="0" step="0.01" oninput="updateVendaPreview()" class="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 font-bold"></div>
+                            <div><div class="flex justify-between mb-1"><label class="text-slate-400">Desconto (<span id="venda-desc-unit">R$</span>)</label><button type="button" onclick="toggleVendaDescontoType()" class="text-[10px] font-bold text-lotus-accent">Alternar R$/%</button></div><input type="number" id="venda-desconto" value="0" min="0" step="0.01" oninput="updateVendaPreview()" class="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 font-bold"></div>
                         </div>
+                        <div class="flex flex-wrap items-center justify-between gap-1.5">
+                            <span class="text-[10px] text-slate-400">Atalhos desconto:</span>
+                            <div class="flex items-center gap-1"><button type="button" onclick="applyVendaDescontoPreset(0)" class="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] font-semibold">0</button><button type="button" onclick="applyVendaDescontoPreset(5)" class="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] font-semibold">5%</button><button type="button" onclick="applyVendaDescontoPreset(10)" class="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] font-semibold">10%</button><button type="button" onclick="applyVendaDescontoPreset(15)" class="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] font-semibold">15%</button></div>
+                        </div>
+                        <div id="venda-discount-alert" class="hidden p-2 rounded-xl text-[11px] font-semibold"></div>
                         <div class="grid grid-cols-2 gap-2">
                             <div><label class="block text-slate-400 mb-1">Status Pagamento</label><select id="venda-pag-status" class="lotus-select w-full font-bold"><option value="pago">Pago</option><option value="pendente">Pendente</option></select></div>
                             <div><label class="block text-slate-400 mb-1">Método</label><select id="venda-pag-metodo" class="lotus-select w-full">${PAYMENT_METHODS.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('')}</select></div>
@@ -79,6 +85,7 @@ function buildSaleModalShell() {
 function openNovaVendaModal(prefill = null) {
     draftVendaItens = [];
     draftVendaComissaoType = 'percentual';
+    draftVendaDescontoType = 'fixo';
     if (prefill && prefill.ref_id) addRefToDraftVenda(prefill.tipo === 'kit' ? 'kit' : 'avulso', prefill.ref_id);
     const bd = buildSaleModalShell();
     if (!bd) return;
@@ -99,6 +106,7 @@ async function quickCreateClientInSale() {
     const savedDraft = [...draftVendaItens];
     const snapForm = {
         comissaoType: draftVendaComissaoType,
+        descontoType: draftVendaDescontoType,
         comissaoVal: document.getElementById('venda-comissao-val')?.value ?? '0',
         desconto: document.getElementById('venda-desconto')?.value ?? '0',
         status: document.getElementById('venda-pag-status')?.value ?? 'pago',
@@ -114,11 +122,14 @@ async function quickCreateClientInSale() {
     const created = await openClientModal();
     draftVendaItens = savedDraft;
     draftVendaComissaoType = snapForm.comissaoType;
+    draftVendaDescontoType = snapForm.descontoType || 'fixo';
     const shell = buildSaleModalShell();
     if (!shell) return;
     const setVal = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== null) el.value = v; };
     setVal('venda-comissao-val', snapForm.comissaoVal);
     setVal('venda-desconto', snapForm.desconto);
+    const descUnitEl = document.getElementById('venda-desc-unit');
+    if (descUnitEl) descUnitEl.textContent = draftVendaDescontoType === 'percentual' ? '%' : 'R$';
     setVal('venda-pag-status', snapForm.status);
     setVal('venda-pag-metodo', snapForm.metodo);
     if (snapForm.dataCriacao) setVal('venda-data-criacao', snapForm.dataCriacao);
@@ -224,6 +235,34 @@ function toggleVendaComissaoType() {
     updateVendaPreview();
 }
 
+function toggleVendaDescontoType() {
+    draftVendaDescontoType = draftVendaDescontoType === 'fixo' ? 'percentual' : 'fixo';
+    const unitEl = document.getElementById('venda-desc-unit');
+    if (unitEl) unitEl.textContent = draftVendaDescontoType === 'percentual' ? '%' : 'R$';
+    updateVendaPreview();
+}
+
+function applyVendaDescontoPreset(pct) {
+    const inp = document.getElementById('venda-desconto');
+    const unitEl = document.getElementById('venda-desc-unit');
+    if (pct <= 0) {
+        draftVendaDescontoType = 'fixo';
+        if (unitEl) unitEl.textContent = 'R$';
+        if (inp) inp.value = '0';
+    } else {
+        draftVendaDescontoType = 'percentual';
+        if (unitEl) unitEl.textContent = '%';
+        if (inp) inp.value = String(pct);
+    }
+    updateVendaPreview();
+}
+
+function _computeDraftVendaDiscount(bruto) {
+    const raw = Math.max(0, Number(document.getElementById('venda-desconto')?.value || 0));
+    const disc = draftVendaDescontoType === 'percentual' ? (bruto * Math.min(100, raw)) / 100 : raw;
+    return Math.min(bruto, Number(disc.toFixed(2)));
+}
+
 function updateVendaPreview() {
     let bruto = 0, cmv = 0;
     draftVendaItens.forEach(d => {
@@ -237,7 +276,7 @@ function updateVendaPreview() {
             cmv += d.quantidade * Number(item?.custo || 0);
         }
     });
-    const desc = Math.min(bruto, Math.max(0, Number(document.getElementById('venda-desconto')?.value || 0)));
+    const desc = _computeDraftVendaDiscount(bruto);
     const total = Math.max(0, bruto - desc);
     const comVal = Math.max(0, Number(document.getElementById('venda-comissao-val')?.value || 0));
     const m = calculateKitMetrics({ precoVenda: total, cmvInsumos: cmv, custoExtra: 0, tipoComissao: draftVendaComissaoType, valorComissao: comVal });
@@ -246,6 +285,7 @@ function updateVendaPreview() {
     const custEl = document.getElementById('venda-prev-custos');
     const lucEl = document.getElementById('venda-prev-lucro');
     const badgeEl = document.getElementById('venda-preview-badge');
+    const alertEl = document.getElementById('venda-discount-alert');
     if (totEl) totEl.textContent = formatCurrency(total);
     if (custEl) custEl.textContent = formatCurrency(m.cmv + m.impostoReais + m.comissaoReais);
     if (lucEl) {
@@ -253,6 +293,22 @@ function updateVendaPreview() {
         lucEl.className = m.lucro >= 0 ? 'text-emerald-500 font-bold' : 'text-rose-500 font-bold';
     }
     if (badgeEl) badgeEl.innerHTML = getSemaphoreBadgeHTML(m.margem);
+    if (alertEl) {
+        const f = appState.config?.faixas_margem || { critica: 25, atencao: 40 };
+        if (desc > 0 && bruto > 0 && m.margem < f.critica) {
+            const sim = typeof computeDiscountSimulation === 'function'
+                ? computeDiscountSimulation({ cmv, pv: bruto, impPct: appState.config?.aliquota_imposto || 0, tipoComissao: draftVendaComissaoType, valorComissao: comVal }, 0)
+                : { maxSafeDiscountPct: 0 };
+            alertEl.className = 'p-2 rounded-xl text-[11px] font-semibold bg-rose-500/15 border border-rose-500/30 text-rose-500';
+            alertEl.textContent = `Atenção: desconto de ${formatCurrency(desc)} deixa a margem crítica (${formatPercent(m.margem)}). Seguro até ${formatPercent(sim.maxSafeDiscountPct)}.`;
+        } else if (desc > 0 && bruto > 0 && m.margem < f.atencao) {
+            alertEl.className = 'p-2 rounded-xl text-[11px] font-semibold bg-amber-500/15 border border-amber-500/30 text-amber-500';
+            alertEl.textContent = `Aviso: desconto de ${formatCurrency(desc)} reduziu a margem para zona de atenção (${formatPercent(m.margem)}).`;
+        } else {
+            alertEl.className = 'hidden p-2 rounded-xl text-[11px] font-semibold';
+            alertEl.textContent = '';
+        }
+    }
 }
 
 function renderDraftVendaItems() {
@@ -283,7 +339,9 @@ function salvarNovaVenda() {
             canal: document.getElementById('venda-canal-nome')?.value || 'Balcão 0%',
             tipo_comissao: draftVendaComissaoType,
             valor_comissao: Number(document.getElementById('venda-comissao-val')?.value || 0),
-            desconto: Number(document.getElementById('venda-desconto')?.value || 0),
+            tipo_desconto: draftVendaDescontoType,
+            desconto_valor: Number(document.getElementById('venda-desconto')?.value || 0),
+            desconto: _computeDraftVendaDiscount(draftVendaItens.reduce((acc, d) => acc + (d.quantidade * d.preco_unitario), 0)),
             pagamento: {
                 status: document.getElementById('venda-pag-status')?.value || 'pago',
                 metodo: document.getElementById('venda-pag-metodo')?.value || 'Pix',
