@@ -17,10 +17,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Install dependencies
         run: npm install --no-audit --no-fund
@@ -45,6 +45,9 @@ jobs:
           if (Test-Path "dist/electron/latest.yml") {
             Copy-Item "dist/electron/latest.yml" "release-assets/latest.yml" -Force
           }
+          if (Test-Path "dist/electron/Lotus_Setup.exe.blockmap") {
+            Copy-Item "dist/electron/Lotus_Setup.exe.blockmap" "release-assets/Lotus_Setup.exe.blockmap" -Force
+          }
           if (Test-Path "dist/index_standalone.html") {
             Copy-Item "dist/index_standalone.html" "release-assets/index_standalone.html" -Force
           }
@@ -62,10 +65,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Setup Java 21 (Temurin)
         uses: actions/setup-java@v4
@@ -112,7 +115,7 @@ jobs:
   publish-release:
     name: Publish GitHub Release
     needs: [build-windows, build-android]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: always() && needs.build-windows.result == 'success' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
       - name: Download all artifacts

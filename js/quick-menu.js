@@ -374,16 +374,19 @@ function openQuickMenu(initialTab = 'calc') {
 }
 
 function closeQuickMenu() {
+    if (typeof detachSideCalcFromSlot === 'function') detachSideCalcFromSlot();
     const backdrop = document.getElementById('quick-menu-backdrop');
     if (backdrop) {
         backdrop.classList.add('hidden');
         backdrop.classList.remove('flex');
     }
-    ['prompt-modal-backdrop', 'kit-builder-modal-backdrop'].forEach(id => document.getElementById(id)?.classList.remove('lg:pr-[390px]'));
-    if (typeof syncSideCalcToggleButtons === 'function') syncSideCalcToggleButtons();
 }
 
 function toggleQuickMenu(initialTab = 'calc') {
+    if (typeof isSideCalcAttachedOpen === 'function' && isSideCalcAttachedOpen()) {
+        if (typeof detachSideCalcFromSlot === 'function') detachSideCalcFromSlot();
+        return;
+    }
     const backdrop = document.getElementById('quick-menu-backdrop');
     if (backdrop && !backdrop.classList.contains('hidden')) closeQuickMenu();
     else openQuickMenu(initialTab);

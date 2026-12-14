@@ -245,6 +245,10 @@ function closePromptModal(result = null) {
  * Fecha qualquer modal aberto ao pressionar Escape ou botão Voltar
  */
 function closeAnyOpenModal() {
+    if (typeof isSideCalcAttachedOpen === 'function' && isSideCalcAttachedOpen()) {
+        if (typeof detachSideCalcFromSlot === 'function') detachSideCalcFromSlot();
+        return true;
+    }
     const quickBd = document.getElementById('quick-menu-backdrop');
     if (quickBd && !quickBd.classList.contains('hidden')) {
         if (typeof closeQuickMenu === 'function') closeQuickMenu();
