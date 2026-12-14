@@ -256,3 +256,161 @@ function refreshCalcCompareUI() {
     const deltaHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${dLuc >= 0 ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'}">${dLuc >= 0 ? '+' : ''}${formatCurrency(dLuc)} (${dMarg >= 0 ? '+' : ''}${dMarg.toFixed(1)} p.p.)</span>`;
     board.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${card(`Cenário A (${a.nome})`, a, `<span class="text-[10px] text-slate-400">${a.markupMult.toFixed(2)}x</span>`)}${card('Cenário B (Simulação Atual)', b, deltaHtml)}</div><p class="text-[11px] text-slate-400 mt-2">Diferença no preço: <strong>${dPv >= 0 ? '+' : ''}${formatCurrency(dPv)}</strong> • Diferença no lucro/un: <strong class="${dLuc >= 0 ? 'text-emerald-500' : 'text-rose-500'}">${dLuc >= 0 ? '+' : ''}${formatCurrency(dLuc)}</strong></p>`;
 }
+
+// ==========================================
+// Calculadora Lateral Acoplável (Ao Lado de Formulários)
+// ==========================================
+var sideCalcDocked = false;
+
+function _getActiveSideCalcFormType() {
+    if (typeof document === 'undefined') return null;
+    const promptBd = document.getElementById('prompt-modal-backdrop');
+    if (promptBd && !promptBd.classList.contains('hidden') && document.getElementById('lotus-prompt-field-custo')) {
+        return 'insumo';
+    }
+    const kitBd = document.getElementById('kit-builder-modal-backdrop');
+    if (kitBd && !kitBd.classList.contains('hidden')) return 'kit';
+    return null;
+}
+
+function syncSideCalcToggleButtons() {
+    if (typeof document === 'undefined') return;
+    const quickBd = document.getElementById('quick-menu-backdrop');
+    const isOpen = Boolean(quickBd && !quickBd.classList.contains('hidden'));
+    const activeDock = isOpen && sideCalcDocked;
+
+    document.querySelectorAll('[data-side-calc-toggle]').forEach(btn => {
+        btn.className = activeDock
+            ? 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border border-lotus-accent bg-lotus-accent text-white shadow-sm transition'
+            : 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-lotus-accent hover:text-lotus-accent transition';
+    });
+
+    const headerToggle = document.getElementById('btn-quick-dock-toggle');
+    if (headerToggle) {
+        headerToggle.innerHTML = sideCalcDocked
+            ? `<i data-lucide="minimize-2" class="w-3.5 h-3.5"></i><span>Centralizar</span>`
+            : `<i data-lucide="panel-right" class="w-3.5 h-3.5"></i><span>Ao lado</span>`;
+    }
+    const syncBar = document.getElementById('pop-form-sync-bar');
+    if (syncBar) syncBar.classList.toggle('hidden', !_getActiveSideCalcFormType());
+}
+
+function setSideCalcDocked(docked, persist = true) {
+    sideCalcDocked = Boolean(docked);
+    if (persist && typeof setLotusUiPref === 'function') setLotusUiPref('side_calc_dock', sideCalcDocked);
+    if (typeof document === 'undefined') return;
+
+    const bd = document.getElementById('quick-menu-backdrop');
+    const panel = document.getElementById('quick-menu-panel');
+    const isVisible = Boolean(bd && !bd.classList.contains('hidden'));
+    const visCls = isVisible ? 'flex' : 'hidden';
+
+    if (bd) {
+        bd.className = sideCalcDocked
+            ? `${visCls} fixed right-3 top-3 bottom-3 z-[70] pointer-events-none items-center justify-end no-print`
+            : `${visCls} fixed inset-0 z-[70] bg-slate-950/75 backdrop-blur-sm items-end sm:items-center justify-center p-0 sm:p-4 no-print`;
+    }
+    if (panel) {
+        panel.className = sideCalcDocked
+            ? 'bg-white dark:bg-slate-900 border border-lotus-accent/40 rounded-2xl w-[360px] max-w-[calc(100vw-1.5rem)] max-h-[92vh] flex flex-col shadow-2xl animate-modal-in overflow-hidden pointer-events-auto'
+            : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-2xl sm:rounded-2xl max-w-lg w-full max-h-[86vh] flex flex-col shadow-2xl animate-modal-in overflow-hidden';
+    }
+    ['prompt-modal-backdrop', 'kit-builder-modal-backdrop'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('lg:pr-[390px]', sideCalcDocked && isVisible);
+    });
+    syncSideCalcToggleButtons();
+    if (window.lucide) window.lucide.createIcons();
+}
+
+function syncSideCalcOnQuickMenuOpen() {
+    if (!_getActiveSideCalcFormType()) {
+        setSideCalcDocked(false, false);
+    } else {
+        setSideCalcDocked(Boolean(sideCalcDocked), false);
+    }
+}
+
+function toggleSideCalcDock() {
+    const bd = document.getElementById('quick-menu-backdrop');
+    const isOpen = Boolean(bd && !bd.classList.contains('hidden'));
+    if (isOpen && sideCalcDocked) {
+        if (typeof setLotusUiPref === 'function') setLotusUiPref('side_calc_dock', false);
+        if (typeof closeQuickMenu === 'function') closeQuickMenu();
+        return;
+    }
+    if (typeof openQuickMenu === 'function') openQuickMenu('calc');
+    setSideCalcDocked(true, true);
+    if (_getActiveSideCalcFormType()) pullFormToSideCalc(true);
+}
+
+function toggleSideCalcDockMode() {
+    setSideCalcDocked(!sideCalcDocked, true);
+    if (sideCalcDocked && _getActiveSideCalcFormType()) pullFormToSideCalc(true);
+}
+
+function syncSideCalcWithActiveForm(isOpening = false) {
+    const formType = _getActiveSideCalcFormType();
+    if (!formType) {
+        const bd = document.getElementById('quick-menu-backdrop');
+        if (bd && !bd.classList.contains('hidden') && sideCalcDocked && typeof closeQuickMenu === 'function') {
+            closeQuickMenu();
+        }
+        return;
+    }
+    const wantsDock = typeof getLotusUiPref === 'function' ? Boolean(getLotusUiPref('side_calc_dock', false)) : false;
+    const isDesktop = typeof window === 'undefined' || !window.innerWidth || window.innerWidth >= 1024;
+    if (isOpening && wantsDock && isDesktop) {
+        if (typeof openQuickMenu === 'function') openQuickMenu('calc');
+        setSideCalcDocked(true, false);
+        pullFormToSideCalc(true);
+    } else {
+        syncSideCalcToggleButtons();
+    }
+}
+
+function pullFormToSideCalc(silent = false) {
+    const formType = _getActiveSideCalcFormType();
+    if (!formType) return false;
+    const cEl = document.getElementById('pop-calc-custo');
+    const pEl = document.getElementById('pop-calc-preco');
+    if (formType === 'insumo') {
+        const fc = Number(document.getElementById('lotus-prompt-field-custo')?.value) || 0;
+        const fp = Number(document.getElementById('lotus-prompt-field-preco_venda')?.value) || 0;
+        if (cEl) cEl.value = fc.toFixed(2);
+        if (pEl && fp > 0) pEl.value = fp.toFixed(2);
+    } else if (formType === 'kit') {
+        const itemsCmv = typeof computeKitItemsCMV === 'function' ? computeKitItemsCMV(typeof draftKitItems !== 'undefined' ? draftKitItems : []) : 0;
+        const extra = Number(document.getElementById('kit-custo-extra')?.value) || 0;
+        const kp = Number((document.getElementById('kit-preco-venda') || document.getElementById('kit-preco'))?.value) || 0;
+        if (cEl) cEl.value = (itemsCmv + extra).toFixed(2);
+        if (pEl && kp > 0) pEl.value = kp.toFixed(2);
+    }
+    if (typeof setPopupCalcMode === 'function') setPopupCalcMode('A');
+    else if (typeof runPopupCalc === 'function') runPopupCalc();
+    if (!silent && typeof showToast === 'function') showToast('Custo e preço do formulário carregados na calculadora!', 'info');
+    return true;
+}
+
+function applySideCalcPriceToForm() {
+    const formType = _getActiveSideCalcFormType();
+    if (!formType) return false;
+    const pEl = document.getElementById('pop-calc-preco');
+    const price = (typeof popupCalcMode !== 'undefined' && popupCalcMode === 'B')
+        ? Number(typeof lastPopupSuggestedPrice !== 'undefined' ? lastPopupSuggestedPrice : 0)
+        : (Number(pEl?.value) || 0);
+    if (!(price > 0)) return false;
+
+    if (formType === 'insumo') {
+        const fpEl = document.getElementById('lotus-prompt-field-preco_venda');
+        const avEl = document.getElementById('lotus-prompt-field-vendavel_avulso');
+        if (fpEl) fpEl.value = price.toFixed(2);
+        if (avEl && avEl.value !== 'sim') avEl.value = 'sim';
+    } else if (formType === 'kit') {
+        const kpEl = document.getElementById('kit-preco-venda') || document.getElementById('kit-preco');
+        if (kpEl) kpEl.value = price.toFixed(2);
+        if (typeof calculateKitBuilderPreview === 'function') calculateKitBuilderPreview();
+    }
+    if (typeof showToast === 'function') showToast(`Preço ${formatCurrency(price)} aplicado no formulário!`);
+    return true;
+}

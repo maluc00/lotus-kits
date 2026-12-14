@@ -276,11 +276,11 @@ function getQuickMenuItems(query = '') {
         { id: 'act_insumo', group: 'Ações Rápidas', title: 'Novo Insumo', subtitle: 'Cadastrar matéria-prima, embalagem ou brinde', icon: 'package-plus', keywords: 'insumo embalagem novo cadastrar', action: () => { if (typeof openNewInsumoModal === 'function') openNewInsumoModal(); } },
         { id: 'act_kit', group: 'Ações Rápidas', title: 'Criar Novo Kit', subtitle: 'Montar ficha técnica congelada (BOM) e preço', icon: 'boxes', keywords: 'kit ficha tecnica bom criar novo', action: () => { if (typeof openKitBuilderModal === 'function') openKitBuilderModal(); } },
         { id: 'act_dash', group: 'Navegação', title: 'Ir para Dashboard', subtitle: 'Resumo operacional e ações rápidas', icon: 'layout-dashboard', keywords: 'dashboard inicio painel home', action: () => { if (typeof switchTab === 'function') switchTab('dashboard'); } },
+        { id: 'act_calc', group: 'Navegação', title: 'Ir para Calculadora de Bancada', subtitle: 'Simulador completo, comparador de canais e metas', icon: 'calculator', keywords: 'calculadora margem markup desconto meta', action: () => { if (typeof switchTab === 'function') switchTab('calc'); } },
         { id: 'act_vendas', group: 'Navegação', title: 'Ir para Vendas & Fluxo', subtitle: 'Pedidos multi-item, pagamentos, compras e saídas', icon: 'receipt', keywords: 'vendas fluxo historico entradas saidas', action: () => { if (typeof switchTab === 'function') switchTab('historico'); } },
         { id: 'act_produtos', group: 'Navegação', title: 'Ir para Produtos & Kits', subtitle: 'Portfólio comercial completo', icon: 'boxes', keywords: 'produtos kits avulsos portfolio', action: () => { if (typeof switchTab === 'function') switchTab('kits'); } },
         { id: 'act_estoque', group: 'Navegação', title: 'Ir para Estoque & Insumos', subtitle: 'Saldo físico, custos e lista de compras', icon: 'package', keywords: 'estoque insumos catalogo', action: () => { if (typeof switchTab === 'function') switchTab('itens'); } },
         { id: 'act_clientes', group: 'Navegação', title: 'Ir para Clientes (CRM)', subtitle: 'Cadastro de clientes, LTV e Curva ABC', icon: 'users', keywords: 'clientes crm ltv abc', action: () => { if (typeof switchTab === 'function') switchTab('clientes'); } },
-        { id: 'act_calc', group: 'Navegação', title: 'Ir para Calculadora de Bancada', subtitle: 'Simulador completo, comparador de canais e metas', icon: 'calculator', keywords: 'calculadora margem markup desconto meta', action: () => { if (typeof switchTab === 'function') switchTab('calc'); } },
         { id: 'act_config', group: 'Navegação', title: 'Abrir Configurações & Backup', subtitle: 'Aparência, imposto, backup JSON e atualizações', icon: 'settings', keywords: 'configuracoes backup tema imposto atualizar', action: () => { if (typeof switchTab === 'function') switchTab('config'); } },
         { id: 'act_tema', group: 'Preferências', title: 'Alternar Tema Claro / Escuro', subtitle: 'Trocar aparência visual do Lótus', icon: 'sun-moon', keywords: 'tema claro escuro dark light', action: () => { if (typeof toggleTheme === 'function') toggleTheme(); } }
     ];
@@ -368,6 +368,7 @@ function openQuickMenu(initialTab = 'calc') {
     populatePopupItemSelector();
     backdrop.classList.remove('hidden');
     backdrop.classList.add('flex');
+    if (typeof syncSideCalcOnQuickMenuOpen === 'function') syncSideCalcOnQuickMenuOpen();
     switchQuickMenuTab(initialTab);
     if (window.lucide) window.lucide.createIcons();
 }
@@ -378,6 +379,8 @@ function closeQuickMenu() {
         backdrop.classList.add('hidden');
         backdrop.classList.remove('flex');
     }
+    ['prompt-modal-backdrop', 'kit-builder-modal-backdrop'].forEach(id => document.getElementById(id)?.classList.remove('lg:pr-[390px]'));
+    if (typeof syncSideCalcToggleButtons === 'function') syncSideCalcToggleButtons();
 }
 
 function toggleQuickMenu(initialTab = 'calc') {

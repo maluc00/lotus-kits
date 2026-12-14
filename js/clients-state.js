@@ -134,16 +134,42 @@ function _buildClientsCatalogLookup() {
     });
     const kitsById = new Map();
     (appState.kits || []).forEach(k => { if (k?.id) kitsById.set(k.id, k); });
-    return { itemsById, itemsByName, kitsById };
+    const catsByRaw = new Map();
+    if (typeof ensureCategoriesInitialized === 'function') {
+        ensureCategoriesInitialized();
+        (appState.categorias || []).forEach(c => {
+            if (!c?.nome) return;
+            catsByRaw.set(c.nome, c);
+            catsByRaw.set(String(c.nome).toLowerCase().trim(), c);
+        });
+    }
+    const getCat = (catName) => {
+        if (!catName) return null;
+        const hit = catsByRaw.get(catName) || catsByRaw.get(String(catName).toLowerCase().trim());
+        if (hit) return hit;
+        const resolved = typeof getCategoryMeta === 'function'
+            ? getCategoryMeta(catName)
+            : { nome: catName, cor: '#64748b', operacional: ['Embalagem', 'Brinde', 'Etiqueta', 'Outro'].includes(catName) };
+        catsByRaw.set(catName, resolved);
+        return resolved;
+    };
+    return { itemsById, itemsByName, kitsById, getCat };
 }
 
 function _resolveClientFavoriteCategory(sales, lookup = null) {
     const counts = new Map();
     const lk = lookup || _buildClientsCatalogLookup();
     const findItem = (id, nome) => (id && lk.itemsById.get(id)) || (nome && lk.itemsByName.get(nome)) || null;
+    const isCatOp = (catName) => {
+        const meta = lk.getCat ? lk.getCat(catName) : null;
+        return meta ? Boolean(meta.operacional) : _isClientCatOperational(catName);
+    };
     const addQty = (catName, qty) => {
-        if (!catName || _isClientCatOperational(catName) || qty <= 0) return;
-        const meta = typeof getCategoryMeta === 'function' ? getCategoryMeta(catName) : { nome: catName, cor: '#64748b' };
+        if (!catName || qty <= 0) return;
+        const meta = lk.getCat
+            ? lk.getCat(catName)
+            : (typeof getCategoryMeta === 'function' ? getCategoryMeta(catName) : { nome: catName, cor: '#64748b' });
+        if (!meta || meta.operacional) return;
         const key = meta.nome || catName;
         const cur = counts.get(key) || { nome: key, cor: meta.cor || '#64748b', quantidade: 0 };
         cur.quantidade += qty;
@@ -164,12 +190,12 @@ function _resolveClientFavoriteCategory(sales, lookup = null) {
             let foundComm = false;
             snaps.forEach(snap => {
                 const ref = findItem(snap?.item_id, snap?.nome_snapshot);
-                if (ref?.categoria && !_isClientCatOperational(ref.categoria)) {
+                if (ref?.categoria && !isCatOp(ref.categoria)) {
                     addQty(ref.categoria, (Number(snap.quantidade) || 1) * orderQty);
                     foundComm = true;
                 }
             });
-            if (!foundComm && kit?.categoria && !_isClientCatOperational(kit.categoria)) {
+            if (!foundComm && kit?.categoria && !isCatOp(kit.categoria)) {
                 addQty(kit.categoria, orderQty);
             }
         });

@@ -169,7 +169,7 @@ O sistema de aparência do **Lótus** é persistido no `localStorage` sob a chav
 ## 7. Roadmap de Evolução & Ideias Futuras
 
 1. **Navegação Alvo (Opção 2 — Áreas Separadas):**
-   - **Desktop Sidebar:** `Dashboard` (tela inicial), `Vendas & Fluxo`, `Produtos & Kits`, `Estoque & Insumos`, `Clientes`, `Calculadora` + `Configurações` ancorada no rodapé (`mt-auto`), além da Central `Ctrl+K` (Calc Flutuante + Ações).
+   - **Desktop Sidebar:** `Dashboard` (tela inicial), `Calculadora`, `Vendas & Fluxo`, `Produtos & Kits`, `Estoque & Insumos`, `Clientes` + `Configurações` ancorada no rodapé (`mt-auto`), além da Central `Ctrl+K` (Calc Flutuante + Ações).
    - **Mobile:** Barra inferior enxuta (`Início`, `Vendas`, `Produtos`, `Clientes` + botão `+` de ação rápida).
 2. **Marcos Concluídos (`v2.0.0` & `v2.1.0`):**
    - **v2.0.0 (Etapas 1–4):** Menu em áreas separadas, venda avulsa no estoque físico, Vendas multi-item com pagamento simples, CRM com LTV e Curva ABC dupla, e Dashboard acionável.

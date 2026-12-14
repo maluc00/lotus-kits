@@ -45,7 +45,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
         // Ctrl/Cmd + 1..7: Troca de Abas alinhada à Sidebar (AGENTS.md §7)
         if ((e.ctrlKey || e.metaKey) && e.key >= '1' && e.key <= '7') {
-            const tabs = ['dashboard', 'historico', 'kits', 'itens', 'clientes', 'calc', 'config'];
+            const tabs = ['dashboard', 'calc', 'historico', 'kits', 'itens', 'clientes', 'config'];
             const targetTab = tabs[parseInt(e.key, 10) - 1];
             if (targetTab && typeof switchTab === 'function') {
                 e.preventDefault();

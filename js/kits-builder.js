@@ -57,6 +57,7 @@ function openKitBuilderModal(kitId = null) {
         backdrop.classList.remove('hidden');
         backdrop.classList.add('flex');
     }
+    if (typeof syncSideCalcWithActiveForm === 'function') syncSideCalcWithActiveForm(true);
     if (window.lucide) window.lucide.createIcons();
 }
 
@@ -67,6 +68,7 @@ function closeKitBuilderModal() {
         backdrop.classList.remove('flex');
     }
     editingKitId = null;
+    if (typeof syncSideCalcWithActiveForm === 'function') syncSideCalcWithActiveForm(false);
 }
 
 function resetKitDraft() {

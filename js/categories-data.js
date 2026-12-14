@@ -72,7 +72,8 @@ function _normCatKey(nome) {
 }
 
 function ensureCategoriesInitialized() {
-    if (!Array.isArray(appState.categorias) || appState.categorias.length === 0) {
+    const isFreshSeed = !Array.isArray(appState.categorias) || appState.categorias.length === 0;
+    if (isFreshSeed) {
         appState.categorias = DEFAULT_CATEGORIES.map(c => ({ ...c }));
     }
 
@@ -87,10 +88,16 @@ function ensureCategoriesInitialized() {
         });
     });
 
-    DEFAULT_CATEGORIES.forEach(def => {
-        const key = _normCatKey(def.nome);
-        if (!byKey.has(key)) byKey.set(key, { ...def });
-    });
+    if (isFreshSeed) {
+        DEFAULT_CATEGORIES.forEach(def => {
+            const key = _normCatKey(def.nome);
+            if (!byKey.has(key)) byKey.set(key, { ...def });
+        });
+    } else if (!byKey.has('outro')) {
+        const outroDef = DEFAULT_CATEGORIES.find(d => _normCatKey(d.nome) === 'outro')
+            || { id: 'cat_outro', nome: 'Outro', cor: '#64748b', operacional: true };
+        byKey.set('outro', { ...outroDef });
+    }
 
     const scanName = (rawName, defaultOp = false) => {
         const nome = String(rawName || '').trim();

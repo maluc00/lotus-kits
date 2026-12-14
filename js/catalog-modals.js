@@ -44,6 +44,7 @@ async function openInsumoModal(editId = null, opts = {}) {
         confirmText: isEdit ? 'Salvar Alterações' : 'Cadastrar Item',
         size: 'xl',
         twoColumns: true,
+        showSideCalcToggle: true,
         fields,
         validate: (v) => (v.vendavel_avulso === 'sim' && !(Number(v.preco_venda) > 0)) ? 'Informe um Preço de Venda Avulsa maior que R$ 0,00.' : null
     });

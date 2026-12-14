@@ -67,11 +67,7 @@ function _countCategoryUsage(catName) {
     return itensCount + kitsCount;
 }
 
-function openCategoriesManagerModal() {
-    const backdrop = document.getElementById('prompt-modal-backdrop');
-    const container = document.getElementById('prompt-modal-content');
-    if (!backdrop || !container) return;
-
+function _buildCategoriesManagerListsHTML() {
     const cats = getAllCategories();
     const comList = cats.filter(c => !c.operacional);
     const opList = cats.filter(c => c.operacional);
@@ -80,7 +76,7 @@ function openCategoriesManagerModal() {
         <div class="space-y-1.5">
             <h5 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">${escapeHtml(title)} (${list.length})</h5>
             <div class="space-y-1.5">
-                ${list.map(c => {
+                ${list.length === 0 ? `<p class="text-[11px] text-slate-400 py-2">Nenhuma categoria neste grupo.</p>` : list.map(c => {
                     const usage = _countCategoryUsage(c.nome);
                     const isOutro = _normCatKey(c.nome) === 'outro';
                     return `
@@ -99,6 +95,21 @@ function openCategoriesManagerModal() {
             </div>
         </div>`;
 
+    return `${renderGroup('Categorias Comerciais (Gráficos de Vendas)', comList)}${renderGroup('Categorias Operacionais (Embalagens, Brindes & Apoio)', opList)}`;
+}
+
+function refreshCategoriesManagerLists() {
+    const listsEl = document.getElementById('cat-mgr-lists');
+    if (listsEl) listsEl.innerHTML = _buildCategoriesManagerListsHTML();
+    if (typeof renderCategoriesConfigCard === 'function') renderCategoriesConfigCard();
+    if (window.lucide) window.lucide.createIcons();
+}
+
+function openCategoriesManagerModal() {
+    const backdrop = document.getElementById('prompt-modal-backdrop');
+    const container = document.getElementById('prompt-modal-content');
+    if (!backdrop || !container) return;
+
     container.classList.remove('max-w-md', 'max-w-lg', 'max-w-xl');
     container.classList.add('max-w-2xl');
     container.innerHTML = `
@@ -106,13 +117,21 @@ function openCategoriesManagerModal() {
             <div class="flex items-center justify-between gap-2">
                 <div>
                     <h4 class="font-bold text-base">Gerenciar Categorias</h4>
-                    <p class="text-xs text-slate-400">Personalize cores, nomes e separe produtos comerciais de embalagens/apoio.</p>
+                    <p class="text-xs text-slate-400">Adicione, renomeie ou exclua categorias sem empilhar janelas.</p>
                 </div>
-                <button type="button" onclick="addCategoryFromManager()" class="lotus-btn-primary text-xs"><i data-lucide="plus" class="w-3.5 h-3.5"></i> Nova</button>
+                <button type="button" onclick="closePromptModal(null)" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-white" aria-label="Fechar"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
-            <div class="max-h-80 overflow-y-auto space-y-4 pr-1">
-                ${renderGroup('Categorias Comerciais (Gráficos de Vendas)', comList)}
-                ${renderGroup('Categorias Operacionais (Embalagens, Brindes & Apoio)', opList)}
+            <form id="cat-mgr-inline-form" onsubmit="addCategoryInlineFromManager(event)" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <input type="text" id="cat-mgr-new-name" placeholder="Nova categoria (ex: Moda Íntima)..." required class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-semibold outline-none focus-lotus">
+                <select id="cat-mgr-new-type" class="px-2.5 py-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-medium outline-none focus-lotus" aria-label="Tipo da categoria">
+                    <option value="nao">Comercial</option>
+                    <option value="sim">Operacional</option>
+                </select>
+                <input type="color" id="cat-mgr-new-color" value="#ec4899" title="Cor da categoria" class="w-9 h-9 p-0.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 cursor-pointer shrink-0">
+                <button type="submit" class="lotus-btn-primary text-xs shrink-0"><i data-lucide="plus" class="w-3.5 h-3.5"></i> Adicionar</button>
+            </form>
+            <div id="cat-mgr-lists" class="max-h-80 overflow-y-auto space-y-4 pr-1">
+                ${_buildCategoriesManagerListsHTML()}
             </div>
             <div class="flex justify-end pt-2 border-t border-slate-100 dark:border-slate-800">
                 <button type="button" onclick="closePromptModal(null)" class="lotus-btn-secondary">Fechar</button>
@@ -124,7 +143,36 @@ function openCategoriesManagerModal() {
     if (window.lucide) window.lucide.createIcons();
 }
 
+function addCategoryInlineFromManager(event) {
+    if (event && event.preventDefault) event.preventDefault();
+    const nameEl = document.getElementById('cat-mgr-new-name');
+    const typeEl = document.getElementById('cat-mgr-new-type');
+    const colorEl = document.getElementById('cat-mgr-new-color');
+    const nome = (nameEl?.value || '').trim();
+    if (!nome) {
+        showToast('Informe o nome da categoria.', 'error');
+        if (nameEl) nameEl.focus();
+        return;
+    }
+    try {
+        const created = addCustomCategory({
+            nome,
+            cor: colorEl?.value || '#ec4899',
+            operacional: typeEl?.value === 'sim'
+        });
+        if (nameEl) nameEl.value = '';
+        showToast(`Categoria "${created.nome}" criada!`);
+        refreshCategoriesManagerLists();
+        if (nameEl) nameEl.focus();
+    } catch (err) {
+        showToast(err.message || 'Não foi possível criar categoria.', 'error');
+        if (nameEl) nameEl.focus();
+    }
+}
+
 async function addCategoryFromManager() {
+    const inlineInput = document.getElementById('cat-mgr-new-name');
+    if (inlineInput) { inlineInput.focus(); return; }
     await openQuickCreateCategoryModal(false);
     openCategoriesManagerModal();
 }
@@ -158,6 +206,7 @@ async function editCategoryFromManager(catId) {
                 operacional: isOutro ? cat.operacional : (vals.operacional === 'sim')
             });
             showToast('Categoria atualizada!');
+            if (typeof renderCategoriesConfigCard === 'function') renderCategoriesConfigCard();
             if (typeof refreshAllViews === 'function') refreshAllViews();
         } catch (err) {
             showToast(err.message, 'error');
@@ -179,11 +228,11 @@ async function deleteCategoryFromManager(catId) {
             deleteCategory(catId, 'Outro');
             showToast(`Categoria "${cat.nome}" removida.`, 'info');
             if (typeof refreshAllViews === 'function') refreshAllViews();
+            refreshCategoriesManagerLists();
         } catch (err) {
             showToast(err.message, 'error');
         }
     }
-    openCategoriesManagerModal();
 }
 
 function _getFilteredSexshopTemplates() {

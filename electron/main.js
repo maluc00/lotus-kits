@@ -2,7 +2,7 @@
  * PROCESSO PRINCIPAL DESKTOP WINDOWS — SISTEMA LÓTUS (ARGON RUNTIME)
  * Gerencia janela nativa, preload IPC e auto-update via GitHub Releases
  */
-const { app, BrowserWindow, shell, Menu, ipcMain } = require('electron');
+const { app, BrowserWindow, shell, Menu, ipcMain, dialog } = require('electron');
 const path = require('path');
 const {
     initDesktopUpdater,
@@ -37,7 +37,7 @@ if (!gotTheLock) {
             height: 860,
             minWidth: 980,
             minHeight: 650,
-            title: 'Lótus | Precificação, Ficha Técnica & Planejamento de Lotes',
+            title: 'Lótus | Precificação, Produtos, Estoque & CRM',
             icon: iconPath,
             backgroundColor: '#090d16',
             autoHideMenuBar: true,
@@ -57,11 +57,19 @@ if (!gotTheLock) {
 
         initDesktopUpdater(mainWindow);
 
-        // Checa atualizações silenciosas em background 8 segundos após carregar a janela
-        mainWindow.webContents.once('did-finish-load', () => {
-            setTimeout(() => {
-                checkForDesktopUpdates();
-            }, 8000);
+        mainWindow.webContents.on('will-prevent-unload', (event) => {
+            const choice = dialog.showMessageBoxSync(mainWindow, {
+                type: 'question',
+                buttons: ['Continuar no Lótus', 'Sair sem salvar'],
+                defaultId: 0,
+                cancelId: 0,
+                title: 'Alterações pendentes no Estoque',
+                message: 'Existem ajustes +/- pendentes no Estoque que ainda não foram confirmados.',
+                detail: 'Se fechar agora, esses ajustes não salvos serão descartados.'
+            });
+            if (choice === 1) {
+                event.preventDefault();
+            }
         });
 
         mainWindow.webContents.setWindowOpenHandler(({ url }) => {

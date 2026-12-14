@@ -143,6 +143,10 @@ function openPromptModal(config) {
             ? 'grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 max-h-[65vh] overflow-y-auto pr-1'
             : 'space-y-3 pt-1 max-h-[65vh] overflow-y-auto pr-1';
 
+        const sideCalcBtnHtml = config.showSideCalcToggle
+            ? `<button type="button" data-side-calc-toggle="1" onclick="toggleSideCalcDock()" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-lotus-accent hover:text-lotus-accent transition shrink-0"><i data-lucide="calculator" class="w-3.5 h-3.5"></i><span>Calc ao lado</span></button>`
+            : '';
+
         container.innerHTML = `
             <form id="lotus-prompt-form" class="space-y-4">
                 <div class="flex items-start gap-3">
@@ -153,6 +157,7 @@ function openPromptModal(config) {
                         <h4 class="font-bold text-base leading-snug">${escapeHtml(config.title || 'Entrada de Dados')}</h4>
                         ${config.subtitle ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(config.subtitle)}</p>` : ''}
                     </div>
+                    ${sideCalcBtnHtml}
                 </div>
                 <div class="${fieldsWrapCls}">
                     ${fieldsHtml}
@@ -170,6 +175,7 @@ function openPromptModal(config) {
 
         backdrop.classList.remove('hidden');
         backdrop.classList.add('flex');
+        if (typeof syncSideCalcWithActiveForm === 'function') syncSideCalcWithActiveForm(Boolean(config.showSideCalcToggle));
         if (window.lucide) window.lucide.createIcons();
 
         const formEl = document.getElementById('lotus-prompt-form');
@@ -232,6 +238,7 @@ function closePromptModal(result = null) {
         activePromptResolve = null;
         resFn(result);
     }
+    if (typeof syncSideCalcWithActiveForm === 'function') syncSideCalcWithActiveForm(false);
 }
 
 /**
@@ -243,6 +250,11 @@ function closeAnyOpenModal() {
         if (typeof closeQuickMenu === 'function') closeQuickMenu();
         return true;
     }
+    const customBd = document.getElementById('custom-modal-backdrop');
+    if (customBd && !customBd.classList.contains('hidden')) {
+        closeCustomModal();
+        return true;
+    }
     const saleBd = document.getElementById('sale-modal-backdrop');
     if (saleBd && !saleBd.classList.contains('hidden')) {
         if (typeof closeNovaVendaModal === 'function') closeNovaVendaModal();
@@ -251,11 +263,6 @@ function closeAnyOpenModal() {
     const promptBd = document.getElementById('prompt-modal-backdrop');
     if (promptBd && !promptBd.classList.contains('hidden')) {
         closePromptModal(null);
-        return true;
-    }
-    const customBd = document.getElementById('custom-modal-backdrop');
-    if (customBd && !customBd.classList.contains('hidden')) {
-        closeCustomModal();
         return true;
     }
     const appBd = document.getElementById('app-modal-backdrop');

@@ -8,11 +8,11 @@ var activeTab = 'dashboard';
 
 const tabTitles = {
     dashboard: 'Dashboard',
+    calc: 'Calculadora de Bancada',
     historico: 'Vendas & Fluxo',
     kits: 'Produtos & Kits',
     itens: 'Estoque & Insumos',
     clientes: 'Clientes (CRM)',
-    calc: 'Calculadora de Bancada',
     config: 'Configurações'
 };
 
