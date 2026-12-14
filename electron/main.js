@@ -12,6 +12,7 @@ const {
 
 const gotTheLock = app.requestSingleInstanceLock();
 let mainWindow = null;
+let isQuittingForUpdate = false;
 
 if (!gotTheLock) {
     app.quit();
@@ -37,7 +38,7 @@ if (!gotTheLock) {
             height: 860,
             minWidth: 980,
             minHeight: 650,
-            title: 'Lótus | Precificação, Produtos, Estoque & CRM',
+            title: 'Lótus - CRM',
             icon: iconPath,
             backgroundColor: '#090d16',
             autoHideMenuBar: true,
@@ -55,9 +56,19 @@ if (!gotTheLock) {
         const indexPath = path.join(__dirname, '../index.html');
         mainWindow.loadFile(indexPath);
 
-        initDesktopUpdater(mainWindow);
+        initDesktopUpdater(mainWindow, () => {
+            isQuittingForUpdate = true;
+            try { app.releaseSingleInstanceLock(); } catch (e) {}
+            BrowserWindow.getAllWindows().forEach(win => {
+                if (!win.isDestroyed()) win.destroy();
+            });
+        });
 
         mainWindow.webContents.on('will-prevent-unload', (event) => {
+            if (isQuittingForUpdate) {
+                event.preventDefault();
+                return;
+            }
             const choice = dialog.showMessageBoxSync(mainWindow, {
                 type: 'question',
                 buttons: ['Continuar no Lótus', 'Sair sem salvar'],

@@ -153,20 +153,23 @@ fs.writeFileSync(path.join(distDir, 'index_standalone.html'), html, 'utf8');
 // 2. Sincroniza pasta www/ e assets Android para Capacitor
 const wwwDir = path.join(rootDir, 'www');
 const androidPublicDir = path.join(rootDir, 'android', 'app', 'src', 'main', 'assets', 'public');
-[wwwDir, androidPublicDir].forEach(targetDir => {
-    if (fs.existsSync(targetDir)) {
-        fs.mkdirSync(path.join(targetDir, 'css'), { recursive: true });
-        fs.mkdirSync(path.join(targetDir, 'js'), { recursive: true });
-        fs.mkdirSync(path.join(targetDir, 'vendor'), { recursive: true });
-        ['index.html', 'icon.svg', 'manifest.json', 'css/styles.css', ...vendorFiles, ...scripts].forEach(rel => {
-            fs.copyFileSync(path.join(rootDir, rel), path.join(targetDir, rel));
-        });
-        ['js/kits.js', 'js/batch.js', 'js/catalog.js', 'js/batch-core.js', 'js/batch-ui.js'].forEach(oldRel => {
-            const p = path.join(targetDir, oldRel);
-            if (fs.existsSync(p)) fs.unlinkSync(p);
-        });
-        console.log(`[Capacitor] Diretório sincronizado: ${path.relative(rootDir, targetDir)}`);
-    }
+const syncTargets = [wwwDir];
+if (fs.existsSync(path.join(rootDir, 'android'))) {
+    syncTargets.push(androidPublicDir);
+}
+syncTargets.forEach(targetDir => {
+    fs.mkdirSync(targetDir, { recursive: true });
+    fs.mkdirSync(path.join(targetDir, 'css'), { recursive: true });
+    fs.mkdirSync(path.join(targetDir, 'js'), { recursive: true });
+    fs.mkdirSync(path.join(targetDir, 'vendor'), { recursive: true });
+    ['index.html', 'icon.svg', 'manifest.json', 'css/styles.css', ...vendorFiles, ...scripts].forEach(rel => {
+        fs.copyFileSync(path.join(rootDir, rel), path.join(targetDir, rel));
+    });
+    ['js/kits.js', 'js/batch.js', 'js/catalog.js', 'js/batch-core.js', 'js/batch-ui.js'].forEach(oldRel => {
+        const p = path.join(targetDir, oldRel);
+        if (fs.existsSync(p)) fs.unlinkSync(p);
+    });
+    console.log(`[Capacitor] Diretório sincronizado: ${path.relative(rootDir, targetDir)}`);
 });
 
 console.log('[Sucesso] Pacote standalone gerado em dist/index_standalone.html (' + (html.length / 1024).toFixed(1) + ' KB)');

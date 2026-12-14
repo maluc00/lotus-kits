@@ -1,7 +1,7 @@
 {
   "name": "gerenciador-de-margem",
-  "version": "2.3.3",
-  "description": "Sistema web avançado e completo para precificação profissional, formação de preços de venda, controle de custos em kits com ficha técnica congelada (snapshot BOM), controle de estoque de insumos e planejamento de lotes comerciais com lista de separação e compras (MRP).",
+  "version": "2.3.4",
+  "description": "Lótus - CRM",
   "main": "electron/main.js",
   "scripts": {
     "start": "electron .",

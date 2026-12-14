@@ -18,6 +18,7 @@ try {
 let updaterWindow = null;
 let lastDownloadedVersion = null;
 let updaterInitialized = false;
+let prepareQuitCallback = null;
 
 function emitStatus(payload) {
     if (updaterWindow && !updaterWindow.isDestroyed()) {
@@ -25,8 +26,9 @@ function emitStatus(payload) {
     }
 }
 
-function initDesktopUpdater(mainWindow) {
+function initDesktopUpdater(mainWindow, onPrepareQuit = null) {
     updaterWindow = mainWindow;
+    if (typeof onPrepareQuit === 'function') prepareQuitCallback = onPrepareQuit;
     if (!autoUpdater || updaterInitialized) return false;
     updaterInitialized = true;
 
@@ -107,7 +109,14 @@ async function checkForDesktopUpdates() {
 function quitAndInstallUpdate() {
     if (!autoUpdater || !lastDownloadedVersion) return false;
     setImmediate(() => {
+        try { app.releaseSingleInstanceLock(); } catch (e) {}
         autoUpdater.quitAndInstall(false, true);
+        if (typeof prepareQuitCallback === 'function') {
+            try { prepareQuitCallback(); } catch (e) {}
+        }
+        setTimeout(() => {
+            app.exit(0);
+        }, 250);
     });
     return true;
 }
